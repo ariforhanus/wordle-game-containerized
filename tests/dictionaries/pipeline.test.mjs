@@ -1,0 +1,168 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { inspectDictionaries, synchronizeDictionaries, repositoryRoot } from "../../scripts/dictionaries.mjs";
+
+function fixture(t) {
+  const root = mkdtempSync(resolve(tmpdir(), "wordle-dictionaries-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const canonical = resolve(root, "backend/src/main/resources/words");
+  mkdirSync(canonical, { recursive: true });
+  mkdirSync(resolve(root, "scripts"));
+  writeFileSync(resolve(root, "scripts/dictionary-duplicates.json"), "{}");
+  for (const [name, content] of Object.entries({
+    "words_en.txt": "apple", "words_en_possible.txt": "apple\ncigar\n",
+    "words_tr.txt": "incir\nırmak\n", "words_tr_possible.txt": "incir\nırmak\nkalem\n",
+  })) writeFileSync(resolve(canonical, name), content);
+  return { root, source: name => resolve(canonical, name), baseline: resolve(root, "scripts/dictionary-duplicates.json") };
+}
+
+test("actual EN/TR contents and the fourteen known Turkish duplicate entries remain unchanged", () => {
+  const lists = inspectDictionaries();
+  assert.deepEqual(lists.map(list => [list.entries, list.counts.size]), [[2315, 2315], [14855, 14855], [4583, 4583], [4769, 4755]]);
+  assert.equal(Object.keys(lists[3].duplicates).length, 14);
+  assert.ok(Object.values(lists[3].duplicates).every(count => count === 2));
+});
+
+test("generation creates all eight copies and is byte-identical and idempotent", t => {
+  const { root } = fixture(t);
+  assert.equal(synchronizeDictionaries(root, { write: true }).drift.length, 8);
+  for (const list of inspectDictionaries(root))
+    for (const directory of ["words", "packages/web/public"])
+      assert.deepEqual(readFileSync(resolve(root, directory, list.name)), list.bytes);
+  assert.deepEqual(synchronizeDictionaries(root, { write: true }).drift, []);
+  assert.deepEqual(synchronizeDictionaries(root).drift, []);
+});
+
+for (const directory of ["words", "packages/web/public"]) {
+  test(`check-only reports ${directory} drift without repairing it`, t => {
+    const { root } = fixture(t);
+    synchronizeDictionaries(root, { write: true });
+    const target = resolve(root, directory, "words_en.txt");
+    writeFileSync(target, "cigar");
+    assert.throws(() => synchronizeDictionaries(root), /Generated dictionary drift/);
+    assert.equal(readFileSync(target, "utf8"), "cigar");
+    synchronizeDictionaries(root, { write: true });
+    assert.equal(readFileSync(target, "utf8"), "apple");
+  });
+}
+
+test("missing generated files fail check-only but can be generated", t => {
+  const { root } = fixture(t);
+  assert.throws(() => synchronizeDictionaries(root), /Generated dictionary drift/);
+  assert.equal(existsSync(resolve(root, "words")), false);
+  synchronizeDictionaries(root, { write: true });
+  assert.doesNotThrow(() => synchronizeDictionaries(root));
+});
+
+test("canonical-only changes are detected and propagated without changing ordering or final newline", t => {
+  const { root, source } = fixture(t);
+  synchronizeDictionaries(root, { write: true });
+  writeFileSync(source("words_en.txt"), "cigar\napple");
+  assert.throws(() => synchronizeDictionaries(root), /Generated dictionary drift/);
+  assert.equal(readFileSync(resolve(root, "packages/web/public/words_en.txt"), "utf8"), "apple");
+  synchronizeDictionaries(root, { write: true });
+  for (const directory of ["words", "packages/web/public"])
+    assert.equal(readFileSync(resolve(root, directory, "words_en.txt"), "utf8"), "cigar\napple");
+});
+
+for (const [label, content] of [
+  ["empty", ""], ["blank", "\n"], ["short", "pear"], ["long", "apples"],
+  ["invalid character", "appl1"], ["whitespace", " apple"],
+  ["non-NFC", "I\u0307NCİR"], ["BOM", "\uFEFFapple"], ["CRLF", "apple\r\n"],
+  ["invalid UTF-8", Buffer.from([0xff])],
+]) {
+  test(`rejects ${label} canonical content without writing any output`, t => {
+    const { root, source } = fixture(t);
+    writeFileSync(source("words_tr.txt"), content);
+    assert.throws(() => synchronizeDictionaries(root, { write: true }));
+    assert.equal(existsSync(resolve(root, "words")), false);
+  });
+}
+
+test("missing canonical file or unsupported language fails validation", t => {
+  const { root, source } = fixture(t);
+  rmSync(source("words_en.txt"));
+  assert.throws(() => inspectDictionaries(root), /exactly the EN\/TR/);
+  writeFileSync(source("words_en.txt"), "apple");
+  writeFileSync(source("words_de.txt"), "apfel");
+  assert.throws(() => inspectDictionaries(root), /exactly the EN\/TR/);
+});
+
+test("Turkish dotted/dotless casing determines answer membership without rewriting source bytes", t => {
+  const { root, source } = fixture(t);
+  writeFileSync(source("words_tr_possible.txt"), "İNCİR\nIRMAK\nkalem");
+  const lists = inspectDictionaries(root);
+  assert.deepEqual([...lists[2].counts.keys()], ["İNCİR", "IRMAK"]);
+  synchronizeDictionaries(root, { write: true });
+  assert.equal(readFileSync(resolve(root, "packages/web/public/words_tr.txt"), "utf8"), "incir\nırmak\n");
+  writeFileSync(source("words_tr_possible.txt"), "INCIR\nIRMAK\nkalem");
+  assert.throws(() => inspectDictionaries(root), /answers absent.*İNCİR/);
+});
+
+test("answers outside accepted guesses are rejected", t => {
+  const { root, source } = fixture(t);
+  writeFileSync(source("words_en_possible.txt"), "cigar");
+  assert.throws(() => inspectDictionaries(root), /answers absent.*APPLE/);
+});
+
+for (const [lang, invalid] of [["en", "aßcd"], ["tr", "ſeker"]]) {
+  test(`rejects non-${lang} letters that would masquerade as valid words after uppercasing`, t => {
+    const { root, source } = fixture(t);
+    const path = source(`words_${lang}_possible.txt`);
+    writeFileSync(path, readFileSync(path, "utf8") + invalid);
+    assert.throws(() => inspectDictionaries(root), /exactly five valid NFC letters/);
+  });
+}
+
+test("duplicate baseline is explicit: preserve allowed rows and reject additions/removals", t => {
+  const { root, source, baseline } = fixture(t);
+  writeFileSync(source("words_en_possible.txt"), "apple\nAPPLE\ncigar");
+  assert.throws(() => inspectDictionaries(root), /duplicate counts/);
+  writeFileSync(baseline, JSON.stringify({ "words_en_possible.txt": { APPLE: 2 } }));
+  synchronizeDictionaries(root, { write: true });
+  assert.equal(readFileSync(resolve(root, "packages/web/public/words_en_possible.txt"), "utf8"), "apple\nAPPLE\ncigar");
+  writeFileSync(source("words_en_possible.txt"), "apple\nAPPLE\napple\ncigar");
+  assert.throws(() => inspectDictionaries(root), /duplicate counts/);
+  writeFileSync(source("words_en_possible.txt"), "apple\ncigar");
+  assert.throws(() => inspectDictionaries(root), /duplicate counts/);
+});
+
+test("baseline cannot conceal an unsupported dictionary", t => {
+  const { root, baseline } = fixture(t);
+  writeFileSync(baseline, JSON.stringify({ "words_de.txt": {} }));
+  assert.throws(() => inspectDictionaries(root), /unsupported dictionary/);
+});
+
+test("CLI resolves paths independently of the caller's working directory and rejects unknown modes", () => {
+  const command = resolve(repositoryRoot, "scripts/dictionaries.mjs");
+  assert.equal(spawnSync(process.execPath, [command, "--check"], { cwd: tmpdir() }).status, 0);
+  assert.equal(spawnSync(process.execPath, [command, "--repair-content"], { cwd: tmpdir() }).status, 1);
+});
+
+test("Git Windows autocrlf checkouts preserve canonical and generated LF dictionary bytes", t => {
+  const { root } = fixture(t);
+  synchronizeDictionaries(root, { write: true });
+  writeFileSync(resolve(root, ".gitattributes"), readFileSync(resolve(repositoryRoot, ".gitattributes")));
+  const paths = inspectDictionaries(root).flatMap(list => [
+    `backend/src/main/resources/words/${list.name}`, `words/${list.name}`, `packages/web/public/${list.name}`,
+  ]);
+  const expected = paths.map(path => readFileSync(resolve(root, path)));
+  const git = (...args) => {
+    const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+  };
+  git("init", "--quiet");
+  git("config", "core.autocrlf", "true");
+  git("config", "user.name", "Dictionary Fixture");
+  git("config", "user.email", "fixture@example.test");
+  paths.forEach((path, index) => writeFileSync(resolve(root, path), expected[index].toString("utf8").replaceAll("\n", "\r\n")));
+  git("add", "."); git("commit", "--quiet", "-m", "Fixture");
+  paths.forEach(path => rmSync(resolve(root, path)));
+  git("checkout", "--", ...paths);
+  paths.forEach((path, index) => assert.deepEqual(readFileSync(resolve(root, path)), expected[index]));
+  assert.doesNotThrow(() => synchronizeDictionaries(root));
+});

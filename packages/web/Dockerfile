@@ -16,6 +16,9 @@ RUN npm ci
 # Copy all source
 COPY tsconfig.base.json ./
 COPY packages/ packages/
+COPY backend/src/main/resources/words/ backend/src/main/resources/words/
+COPY words/ words/
+COPY scripts/dictionaries.mjs scripts/dictionary-duplicates.json scripts/
 
 # Build the web app
 RUN npm run build -w @wordle/web

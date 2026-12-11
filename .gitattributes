@@ -3,3 +3,7 @@
 Dockerfile text eol=lf
 *.Dockerfile text eol=lf
 *.sql text eol=lf
+# Dictionary generation compares bytes, including on Windows checkouts.
+/backend/src/main/resources/words/*.txt text eol=lf
+/words/*.txt text eol=lf
+/packages/web/public/words_*.txt text eol=lf

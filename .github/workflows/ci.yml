@@ -54,6 +54,8 @@ jobs:
       - name: Test local environment setup
         run: node --test tests/ops/setup-local-env.test.mjs
       - run: npm ci
+      - run: npm run dictionaries:check
+      - run: npm run dictionaries:test
       - run: npm run test:coverage -w @wordle/web
       - run: npm run test:production -w @wordle/web
       - run: npm audit --audit-level=high
