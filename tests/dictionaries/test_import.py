@@ -114,6 +114,47 @@ class DictionaryImportTests(unittest.TestCase):
         self.assertEqual(eligible["tr"], {"ŞEKER", "KİTAP", "İPTAL"})
         self.assertEqual(unsafe["tr"], set())
 
+    def test_restricted_secondary_senses_do_not_veto_normal_heads_or_separate_entries(self):
+        path = self.root / "mixed-senses.jsonl.gz"
+        rows = [
+            {"word": "köpek", "lang_code": "tr", "pos": "noun", "senses": [
+                {"glosses": ["Bekçilik ve avcılık gibi işler için beslenen memeli hayvan."]},
+                {"glosses": ["Sövgü sözü."], "tags": ["offensive"]}]},
+            {"word": "ekmek", "lang_code": "tr", "pos": "noun", "senses": [
+                {"glosses": ["Tahıl unundan yapılmış hamurun pişirilmesiyle yapılan yiyecek."]},
+                {"glosses": ["yemek"], "tags": ["dialectal"]}]},
+            {"word": "ekmek", "lang_code": "tr", "pos": "verb", "senses": [
+                {"glosses": ["Birini uydurma bir sebeple bırakıp gitmek."], "tags": ["slang"]}]},
+            {"word": "black", "lang_code": "en", "pos": "adj", "senses": [
+                {"glosses": ["A color fixture."]},
+                {"glosses": ["An uncommon sense fixture."], "tags": ["rare"]}]},
+        ]
+        for ordered in (rows, list(reversed(rows))):
+            with gzip.open(path, "wt", encoding="utf8") as output:
+                output.write("\n".join(json.dumps(row, ensure_ascii=False) for row in ordered))
+            guesses, eligible, unsafe, _ = importer.wiki_words([path])
+            self.assertEqual(eligible["tr"], {"KÖPEK", "EKMEK"})
+            self.assertEqual(eligible["en"], {"BLACK"})
+            self.assertEqual(unsafe, {"en": set(), "tr": set()})
+            self.assertTrue(eligible["tr"] <= guesses["tr"])
+
+    def test_only_restricted_senses_or_a_good_form_of_sense_never_qualify_answers(self):
+        path = self.root / "restricted-senses.jsonl.gz"
+        restrictions = [{"tags": [label]} for label in ("offensive", "slang", "dialectal", "rare", "obsolete")]
+        restrictions += [{"raw_tags": ["argo"]}, {"glosses": ["(argo) fixture"]}]
+        for restriction in restrictions:
+            with self.subTest(restriction=restriction):
+                rows = [{"word": word, "lang_code": lang, "pos": "noun", "senses": [
+                    {"glosses": ["Restricted fixture."], **restriction},
+                    {"glosses": ["A form, not an independent lemma."], "form_of": [{"word": "fixture"}]}]}
+                    for word, lang in (("köpek", "tr"), ("black", "en"))]
+                with gzip.open(path, "wt", encoding="utf8") as output:
+                    output.write("\n".join(json.dumps(row, ensure_ascii=False) for row in rows))
+                guesses, eligible, unsafe, _ = importer.wiki_words([path])
+                self.assertEqual(eligible, {"en": set(), "tr": set()})
+                self.assertEqual(unsafe, {"en": {"BLACK"}, "tr": {"KÖPEK"}})
+                self.assertEqual(guesses, {"en": {"BLACK"}, "tr": {"KÖPEK"}})
+
     def test_missing_source_and_hash_mismatch_fail_without_fetching(self):
         spec = {"sha256": importer.digest(b"expected"), "url": "https://example.test/file"}
         with patch.object(importer.urllib.request, "urlopen") as fetch:

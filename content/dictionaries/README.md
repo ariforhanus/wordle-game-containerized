@@ -24,8 +24,8 @@ report/baseline/tests, rather than mix old and new source files.
 
 | Language | Original answers | New answers | Original unique guesses | New unique guesses |
 | --- | ---: | ---: | ---: | ---: |
-| EN | 2,315 | 1,210 | 14,855 | 9,088 |
-| TR | 4,583 | 1,699 | 4,755 | 11,130 |
+| EN | 2,315 | 1,266 | 14,855 | 9,088 |
+| TR | 4,583 | 1,823 | 4,755 | 11,130 |
 
 The English accepted vocabulary deliberately becomes narrower. These are new
 source-derived pools, not an assertion that every former guess was invalid.
@@ -49,7 +49,10 @@ The importer never connects to the database or rewrites saved puzzles.
 - Optional batch tool `wordfreq==3.1.1`: minimum Zipf score **3.5** for answers.
   This is a frozen corpus-based heuristic, not a live usage statistic. English
   answers also require an ESDB lexical head at size <=60.
-- Answers require a lowercase, defined primary lexical sense. Form-of-only,
+- Answers require at least one suitable lowercase, defined primary lexical sense.
+  Restricted labels are evaluated **per sense**: an ordinary meaning survives a
+  separate offensive/slang/dialectal/rare meaning, even across source entries.
+  Explicit policy exclusions still veto the whole answer head. Form-of-only,
   proper-name and unsafe/rare/obsolete/dialectal annotations are filtered.
   Conjugated-form categories are also filtered for answers only. Obsolete
   **sense** categories are honored, but page-level obsolete categories alone
@@ -80,6 +83,10 @@ python3 -m venv /tmp/wordle-dictionary-tools
 /tmp/wordle-dictionary-tools/bin/python scripts/import_dictionaries.py \
   --cache-dir /path/to/dictionary-source-cache --fetch --output-dir /tmp/wordle-candidates
 ```
+
+`report.json`'s `unsafe_tagged_answer_candidates` counts remaining restricted-sense
+head exclusions without any independently qualifying primary sense, rather than
+every word that has any restricted secondary sense.
 
 The default writes candidates/report only. Add `--apply` to explicitly back up
 originals, replace canonical files, preserve/replace the duplicate baseline,

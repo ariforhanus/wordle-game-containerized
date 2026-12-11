@@ -50,6 +50,21 @@ test("reviewed source variants and living Turkish heads survive answer filtering
   }
 });
 
+test("ordinary primary meanings survive restricted secondary senses in shipped pools", () => {
+  const pools = Object.fromEntries(inspectDictionaries().map(list => [list.name, list.counts]));
+  for (const [lang, words] of Object.entries({
+    tr: ["KÖPEK", "EKMEK", "YEMEK", "HAYAT", "SICAK"],
+    en: ["AFTER", "BLACK"],
+  })) for (const word of words) {
+    assert.ok(pools[`words_${lang}.txt`].has(word), `${word} can be selected as an answer`);
+    assert.ok(pools[`words_${lang}_possible.txt`].has(word), `${word} remains an accepted guess`);
+  }
+  const policy = JSON.parse(readFileSync(resolve(repositoryRoot, "content/dictionaries/policy.json"), "utf8"));
+  for (const lang of ["en", "tr"])
+    for (const word of Object.keys(policy.answer_exclusions[lang]))
+      assert.ok(!pools[`words_${lang}.txt`].has(word), `${word} still respects the explicit answer exclusion`);
+});
+
 test("generation creates all eight copies and is byte-identical and idempotent", t => {
   const { root } = fixture(t);
   assert.equal(synchronizeDictionaries(root, { write: true }).drift.length, 8);

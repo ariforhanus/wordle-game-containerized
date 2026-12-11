@@ -1,11 +1,11 @@
 {
   "changes": {
     "words_en.txt": {
-      "added_unique": 152,
-      "new_unique": 1210,
+      "added_unique": 157,
+      "new_unique": 1266,
       "old_entries": 2315,
       "old_unique": 2315,
-      "removed_unique": 1257
+      "removed_unique": 1206
     },
     "words_en_possible.txt": {
       "added_unique": 493,
@@ -15,11 +15,11 @@
       "removed_unique": 6260
     },
     "words_tr.txt": {
-      "added_unique": 349,
-      "new_unique": 1699,
+      "added_unique": 373,
+      "new_unique": 1823,
       "old_entries": 4583,
       "old_unique": 4583,
-      "removed_unique": 3233
+      "removed_unique": 3133
     },
     "words_tr_possible.txt": {
       "added_unique": 6671,
@@ -32,34 +32,34 @@
   "counts": {
     "en": {
       "accepted_guesses": 9088,
-      "answers": 1210,
-      "unsafe_tagged_answer_candidates": 139
+      "answers": 1266,
+      "unsafe_tagged_answer_candidates": 39
     },
     "tr": {
       "accepted_guesses": 11130,
-      "answers": 1699,
-      "unsafe_tagged_answer_candidates": 1035
+      "answers": 1823,
+      "unsafe_tagged_answer_candidates": 693
     }
   },
   "outputs": {
     "words_en.txt": {
-      "entries": 1210,
-      "sha256": "db172dcdad1c38682a57567276c9864f6e09286dc8a325a7b2035e6431e9d932"
+      "entries": 1266,
+      "sha256": "bf88ce19b51a7b4e682e68fe24036b0ff1513c0c1727ef971eb732e7c4568082"
     },
     "words_en_possible.txt": {
       "entries": 9088,
       "sha256": "a06c8ef96867e701a1016ea9efd899f0066f18066187d8f89f1d1d2245d58c4e"
     },
     "words_tr.txt": {
-      "entries": 1699,
-      "sha256": "a655c0e26030ba4ce583326968bed7ac30edecd702eac287d9a2fb9f1f243125"
+      "entries": 1823,
+      "sha256": "3279d647aeafa9050d60e60438aaf85a6b0741f4b3068ab90d635aeaef45e4e1"
     },
     "words_tr_possible.txt": {
       "entries": 11130,
       "sha256": "c096da0812fdaa8f64900a25d9858c72950ef4becd936d01ccd46f59ec519022"
     }
   },
-  "policy_sha256": "098ca3f8c61649e8f487b8bce307ef4736f253f889eb14112785e9531a55b3d6",
+  "policy_sha256": "2bd5652b6f5725793b714b4086251dce1a755109d73f9aaa71e56d3f39cb5978",
   "schema": 1,
   "source_records": {
     "en_lexical_records": 110996,

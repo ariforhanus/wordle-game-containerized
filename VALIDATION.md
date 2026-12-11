@@ -1,6 +1,89 @@
 # Validation of the readiness changes
 
-## Latest checkpoint — EN/TR content quality follow-up and frozen TXT backups
+## Latest checkpoint — ordinary primary senses survive restricted secondary senses
+
+Scope: the existing draft PR #4, after `fd314af`; PR #3 is still an open
+dependency. This fixes the demonstrated source-filter bug without changing
+runtime game rules, daily rotation, saved puzzles, migrations or source snapshots.
+
+KÖPEK's source has an ordinary animal sense and an offensive insult sense.
+EKMEK has ordinary food/verb senses plus dialectal/slang senses. Their pinned Zipf
+scores are 4.98 / 4.81, both above 3.5. The former importer marked a whole head
+unsafe if any sense was restricted. The same diagnostic confirmed YEMEK, HAYAT,
+SICAK, AFTER and BLACK were affected. Rejection is now per sense: at least one
+independently suitable primary sense must qualify, across entries and regardless
+of source ordering. Restricted-only or form-only senses still cannot qualify.
+Explicit exclusions, frequency/SCOWL thresholds and normalization remain enforced.
+
+Policy version 3 preserves the prior exclusions and explicitly keeps IDIOT,
+HORNY, PRICK and KAHPE out of answers after inspecting their source senses; these
+heads were already absent. See `content/dictionaries/QUALITY_REVIEW.md` for the
+editorial reasons and limits. This is a shared EN/TR correction, not a two-word
+allowlist or complete linguistic approval.
+
+| Language | Previous answers → current | Accepted guesses |
+| --- | ---: | ---: |
+| EN | 1,210 → **1,266** (+56, no removals) | **9,088**, byte-identical to `fd314af` |
+| TR | 1,699 → **1,823** (+124, no removals) | **11,130**, byte-identical to `fd314af` |
+
+The four source/output copies, report hashes and original TXT backups are checked
+directly. `unsafe_tagged_answer_candidates` now counts remaining restricted-head
+vetoes without any independently qualifying primary sense, rather than every
+head with a restricted secondary sense. Source manifests, attribution and backups
+are unchanged.
+
+| Actual command/check | Result |
+| --- | --- |
+| New mixed-sense regression against the published `fd314af` importer | Expected failure reproduced for KÖPEK/EKMEK/BLACK; the test fails on the old word-wide veto |
+| `python -m unittest discover -s tests/dictionaries -p 'test_*.py' -v` | **14 passed**; mixed senses, cross-entry order, raw/structured labels, gloss markers and restricted/form-only non-rescue included |
+| `npm run dictionaries:check` / `npm run dictionaries:test` | Passed / **27 passed**; shipped KÖPEK/EKMEK/YEMEK/HAYAT/SICAK/AFTER/BLACK and every explicit exclusion checked |
+| `npm run test:coverage -w @wordle/web` | **147 passed**, 27 files; lines **76.70%**, branches **72.24%** |
+| `npm run test:production -w @wordle/web` | Application TypeScript/release build and **24 production/cache tests passed** |
+| `node_modules/.bin/tsc --project /workspace/scratch/content-types.json --noEmit` | Passed, including the two new offline browser scenarios |
+| Real PostgreSQL Java 21 Maven verify command from the prior checkpoint below | **267 passed**, zero failures/errors/skips; executable JAR built from the new answer files |
+| Cached-source repeat import | Four files and complete report reproduced byte-for-byte; no guess changes, no answer removals relative to `fd314af`; original backup hashes unchanged |
+| JAR/artifact inspection | All four dictionaries and attribution equal canonical bytes; no backups in release resources/JAR/frontend assets |
+| Fresh isolated DB / real Nginx API probes | All **9 Flyway migrations** applied; EN/TR responses belong to their canonical answer pools |
+| Chromium command below | **24 passed**, zero skips/failures: desktop/mobile, including **4 new** KÖPEK/EKMEK cases |
+| `git diff --check` | Passed |
+
+```sh
+/workspace/scratch/dictionary-venv/bin/python scripts/import_dictionaries.py \
+  --cache-dir /workspace/scratch/dictionary-sources \
+  --output-dir /workspace/scratch/dictionary-sense-final --apply
+
+E2E_BASE_URL=http://localhost:18080 E2E_PRODUCTION=true \
+CHROMIUM_PATH=/usr/bin/chromium \
+E2E_ADMIN_USERNAME=e2e_fixture_admin \
+E2E_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" \
+npm run e2e -w @wordle/web -- game.spec.ts practice-review.spec.ts \
+  --grep 'production offline practice|production Nginx|unavailable API uses only curated|late English practice|same-answer Play Again|hard mode rejects|daily visits, reloads' \
+  --project=chromium --project=mobile-chromium --trace off --max-failures=1
+```
+
+Browser tests use the newly packaged app, fresh isolated `wordle_sense_review`
+database and stable release assets through actual Nginx. For each new Turkish
+case the test reads the real answer artifact, controls only the random draw,
+warms the real worker cache, disables networking, reloads and wins on the first
+guess with KÖPEK or EKMEK. No dictionary/API response is mocked in these offline
+cases. Separate API-failure/race fixtures remain identified as such. These are
+automated desktop/mobile-emulation Chromium checks, not manual or physical-device
+acceptance. Only disposable local fixture credentials were used, not production
+credentials. They are omitted from the command example.
+
+The first browser attempt stopped at registration because the retained disposable
+Nginx fixture still pointed to the host address from the previous environment
+session. The backend was healthy directly. Recreating only that owned fixture
+with the current host address restored real API access; the complete selection
+was then rerun on the same application build. That setup failure is not counted
+as an application pass or hidden by a repository configuration change.
+
+Remaining: full native-speaker editorial review (including newly restored heads),
+source-cache retention, #3 dependency/rebase/review and full Docker-image
+acceptance. No hosted CI, fresh upstream download, Firefox/WebKit, assistive
+technology, staging or production pass is claimed. No merge or deployment.
+
+## Prior checkpoint — EN/TR content quality follow-up and frozen TXT backups
 
 Scope: `feat/en-tr-dictionary-refresh`, based on PR #3 head `2f0e7db` because
 that pipeline PR was still open when this work began. Content review depends on

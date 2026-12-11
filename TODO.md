@@ -10,9 +10,10 @@ Kapsam: PR #3 henüz açık olduğundan `2f0e7db` üzerinden ayrı `feat/en-tr-d
 
 - [x] Orijinal dört TXT'yi `words/*.txt.backup` adlarıyla koru; SHA-256 ve Windows-autocrlf testleriyle birebir doğrula. Eski duplicate baseline'ı da koru; yedekler uygulama/public çıktısına girmesin.
 - [x] ESDB/SCOWL ve Kaikki/Vikisözlük kaynaklarını Python ile işle; kaynak sürüm/hash, isteğe bağlı wordfreq 3.1.1, atıflar ve açık filtre politikasını kaydet. Runtime'a yeni API/Python bağımlılığı ekleme.
-- [x] Yeni EN 1.210 cevap / 9.088 tahmin; TR 1.699 cevap / 11.130 tahmin üret. NFC/Türkçe casing, metadata/yaygınlık filtresi, benzersizlik ve cevap⊆tahmin kurallarını doğrula. Yeni listelerin isimlerini koru ve pipeline ile eşitle.
+- [x] Yeni EN 1.266 cevap / 9.088 tahmin; TR 1.823 cevap / 11.130 tahmin üret. NFC/Türkçe casing, metadata/yaygınlık filtresi, benzersizlik ve cevap⊆tahmin kurallarını doğrula. Yeni listelerin isimlerini koru ve pipeline ile eşitle.
 - [x] EN varyant/çekim parser eksiklerini ve TR çekimli fiil kategorilerini düzelt; hatalı geniş “eskimiş” kategorileriyle İPTAL/TAKAS gibi güncel kelimeleri eleme. 13 incelenmiş nadir homografı gerekçeleriyle cevap listesinden ertele; tahmin havuzunda koru. İnceleme yöntemi ve sınırlar: `content/dictionaries/QUALITY_REVIEW.md`.
-- [x] 12 Python, 26 pipeline, 147 frontend, 24 production/cache, 267 backend ve 20 desktop/mobile Chromium E2E testi geçti. Aynı kaynaklardan dosya/rapor tekrarı birebir; offline atıflar da doğrulandı. Komutlar VALIDATION.md'de.
+- [x] KÖPEK/EKMEK kaybını kaynak anlamlarına kadar izle; ek argo/hakaret/ağız/nadir anlamın normal anlamı elemesini her iki dilde anlam bazlı filtreyle düzelt. Tahmin listeleri ve açık cevap dışlamalarını koru; eski sürümde başarısız regresyonu ve iki kelime için gerçek offline tarayıcı testlerini ekle.
+- [x] 14 Python, 27 pipeline, 147 frontend, 24 production/cache, 267 backend ve 24 desktop/mobile Chromium E2E testi geçti. Aynı kaynaklardan dosya/rapor tekrarı birebir; offline atıflar da doğrulandı. Komutlar VALIDATION.md'de.
 - [ ] Otomatik filtrelenmiş cevap havuzlarının editoryal/dilsel incelemesini tamamla; bütün kelimelerin insan tarafından onaylandığı iddia edilmiyor.
 - [ ] PR #3 bağımlılığı ve develop üzerine yeniden tabanlama/insan incelemesi tamamlanmadan merge etme. Deploy yapılmadı.
 

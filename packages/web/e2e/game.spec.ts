@@ -815,6 +815,32 @@ for (const lang of ["en", "tr"]) {
   });
 }
 
+for (const answer of ["KÖPEK", "EKMEK"]) {
+  test(`production offline practice can select restored TR answer ${answer}`, async ({ page, context }) => {
+    test.skip(!process.env.E2E_PRODUCTION, "Requires the release service worker and Nginx");
+    const response = await context.request.get("/words_tr.txt");
+    expect(response.ok()).toBe(true);
+    const pool = [...new Set((await response.text()).split("\n")
+      .map(word => word.trim().normalize("NFC").toLocaleUpperCase("tr-TR"))
+      .filter(word => /^[A-ZÇĞİÖŞÜ]{5}$/.test(word)))];
+    const index = pool.indexOf(answer);
+    expect(index).toBeGreaterThanOrEqual(0);
+    await context.addInitScript(random => {
+      localStorage.setItem("wordle_lang", "tr");
+      Math.random = () => random;
+    }, (index + 0.5) / pool.length);
+    await page.goto("/game");
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await expect(page.getByRole("grid")).toBeVisible();
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.getByRole("grid")).toBeVisible();
+    for (const letter of answer) await page.locator(".keyboard").getByRole("button", { name: letter, exact: true }).click();
+    await page.locator(".keyboard").getByRole("button", { name: "ENTER", exact: true }).click();
+    await expect(page.getByRole("dialog")).toContainText(answer);
+  });
+}
+
 test("completed daily games offer a read-only result instead of Start or Resume", async ({
   page,
   context,

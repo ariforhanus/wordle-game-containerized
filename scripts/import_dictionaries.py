@@ -135,10 +135,14 @@ def wiki_words(paths):
                     continue
                 if word:
                     guesses[lang].add(word)
-                    labels = " ".join(str(value) for sense in senses for key in ("tags", "raw_tags") for value in sense.get(key, []))
-                    if UNSAFE.search(labels) or any(re.search(r"\((?:[^)]*\b)?(?:vulgar|offensive|kaba|argo)\b", gloss, re.I) for sense in defined for gloss in sense.get("glosses", [])):
-                        unsafe[lang].add(word)
-                    primary = [sense for sense in defined
+                    suitable = []
+                    for sense in defined:
+                        labels = " ".join(str(value) for key in ("tags", "raw_tags") for value in sense.get(key, []))
+                        if UNSAFE.search(labels) or any(re.search(r"\((?:[^)]*\b)?(?:vulgar|offensive|kaba|argo)\b", gloss, re.I) for gloss in sense.get("glosses", [])):
+                            unsafe[lang].add(word)
+                        else:
+                            suitable.append(sense)
+                    primary = [sense for sense in suitable
                                if not sense.get("form_of") and "form-of" not in sense.get("tags", [])
                                and not INFLECTION_CATEGORY.search(categories + " " + " ".join(map(str, sense.get("categories", []))))
                                # Entry-level obsolete categories also label living
@@ -153,6 +157,11 @@ def wiki_words(paths):
                     candidate = normalize(form.get("form"), lang)
                     if candidate and str(form.get("form", "")).islower():
                         guesses[lang].add(candidate)
+    # A restricted secondary sense (or separate homograph entry) must not veto
+    # an independently qualifying primary sense. Explicit policy exclusions
+    # still apply later, regardless of how many suitable senses a word has.
+    for lang in guesses:
+        unsafe[lang].difference_update(eligible[lang])
     return guesses, eligible, unsafe, stats
 
 
