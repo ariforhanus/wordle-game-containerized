@@ -4,6 +4,17 @@ Bu liste `develop` tabanı üzerindeki değişiklikler ve `VALIDATION.md` sonuç
 
 Önerilen geliştirme sırası: **süre adaleti → toplam puan sıralaması → dil bazlı streak → veri modeli/performans → günlük oyun UX/erişilebilirlik → mevcut dillerin kelime rotasyonu → hesap/operasyon politikaları**. Kullanıcının son kararıyla yeni dil ekleme ertelendi. CI ve yayın güvenliği engelleri bu sıraya paralel çözülür ve production çıkışını engeller. Yerel uygulama/test adımları ile dış ortamda gereken doğrulamaları ayrı izliyoruz.
 
+## EN/TR kaynaklardan sözlük yenileme ve orijinal yedekler
+
+Kapsam: PR #3 henüz açık olduğundan `2f0e7db` üzerinden ayrı `feat/en-tr-dictionary-refresh`; önce PR #3 birleşmeli, sonra içerik commit'i güncel develop üzerine alınmalı. PR #3 dalı değiştirilmedi.
+
+- [x] Orijinal dört TXT'yi `words/*.txt.backup` adlarıyla koru; SHA-256 ve Windows-autocrlf testleriyle birebir doğrula. Eski duplicate baseline'ı da koru; yedekler uygulama/public çıktısına girmesin.
+- [x] ESDB/SCOWL ve Kaikki/Vikisözlük kaynaklarını Python ile işle; kaynak sürüm/hash, isteğe bağlı wordfreq 3.1.1, atıflar ve açık filtre politikasını kaydet. Runtime'a yeni API/Python bağımlılığı ekleme.
+- [x] Yeni EN 1.172 cevap / 8.690 tahmin; TR 1.794 cevap / 11.130 tahmin üret. NFC/Türkçe casing, metadata/yaygınlık filtresi, benzersizlik ve cevap⊆tahmin kurallarını doğrula. Yeni listelerin isimlerini koru ve pipeline ile eşitle.
+- [x] 9 Python, 25 pipeline, 147 frontend, 24 production/cache, 267 backend ve 20 desktop/mobile Chromium E2E testi geçti. Aynı kaynaklardan dosya/rapor tekrarı birebir; offline atıflar da doğrulandı. Komutlar VALIDATION.md'de.
+- [ ] Otomatik filtrelenmiş cevap havuzlarının editoryal/dilsel incelemesini tamamla; bütün kelimelerin insan tarafından onaylandığı iddia edilmiyor.
+- [ ] PR #3 bağımlılığı ve develop üzerine yeniden tabanlama/insan incelemesi tamamlanmadan merge etme. Deploy yapılmadı.
+
 ## PR #3 — Deterministik sözlük pipeline'ı ve cache sürümleme
 
 Kapsam: PR #2'nin birleştiği doğrulanarak `develop@048c2e6` üzerinden `feat/dictionary-pipeline`; hedef develop.

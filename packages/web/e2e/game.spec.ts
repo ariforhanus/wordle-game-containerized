@@ -772,6 +772,13 @@ test("production offline practice keeps every API response out of caches", async
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator(".board")).toBeVisible();
+  const credits = await page.evaluate(() => fetch("/dictionaries/NOTICE.md").then(response => {
+    if (!response.ok) throw new Error("Offline dictionary attribution unavailable");
+    return response.text();
+  }));
+  expect(credits).toContain("Wiktionary contributors");
+  expect(credits).toContain("Robyn Speer");
+  expect(credits).toContain("Kevin Atkinson");
   expect(
     await page.evaluate(() =>
       fetch("/api/v1/auth/me")

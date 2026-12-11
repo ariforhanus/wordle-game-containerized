@@ -16,6 +16,7 @@ export function offlinePublicAssets(): Plugin {
         "/manifest.json", "/icons/icon-192.svg",
         "/words_en.txt", "/words_tr.txt",
         "/words_en_possible.txt", "/words_tr_possible.txt",
+        "/dictionaries/NOTICE.md",
         "/themes/marvel.json", "/themes/football.json",
       ];
       const files = [

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "answer_minimum_zipf": 3.5,
+  "english_answer_maximum_scowl_size": 60,
+  "english_guess_maximum_scowl_size": 80,
+  "answer_exclusions": {
+    "en": {
+      "BITCH": "vulgar/derogatory homograph",
+      "CUNTS": "vulgar",
+      "DICKS": "vulgar homograph",
+      "FUCKS": "vulgar",
+      "PUSSY": "vulgar homograph",
+      "SHITS": "vulgar",
+      "SLUTS": "derogatory",
+      "WHORE": "derogatory",
+      "GONNA": "informal contraction",
+      "GOTTA": "informal contraction",
+      "WANNA": "informal contraction",
+      "KINDA": "informal contraction",
+      "SORTA": "informal contraction"
+    },
+    "tr": {
+      "AMCIK": "vulgar",
+      "SİKİŞ": "vulgar",
+      "SİKİK": "vulgar",
+      "SİKME": "vulgar",
+      "SİKİM": "vulgar",
+      "SİKİN": "vulgar",
+      "BOKLU": "vulgar",
+      "GÖTÜN": "vulgar",
+      "AHMAK": "insult",
+      "APTAL": "insult",
+      "SALAK": "insult",
+      "AKMAN": "defer uncommon lexical/name homograph",
+      "AKTAŞ": "defer uncommon lexical/name homograph",
+      "AKÇIL": "defer uncommon lexical/name homograph"
+    }
+  }
+}

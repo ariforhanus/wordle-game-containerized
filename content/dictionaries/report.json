@@ -1,0 +1,109 @@
+{
+  "changes": {
+    "words_en.txt": {
+      "added_unique": 144,
+      "new_unique": 1172,
+      "old_entries": 2315,
+      "old_unique": 2315,
+      "removed_unique": 1287
+    },
+    "words_en_possible.txt": {
+      "added_unique": 477,
+      "new_unique": 8690,
+      "old_entries": 14855,
+      "old_unique": 14855,
+      "removed_unique": 6642
+    },
+    "words_tr.txt": {
+      "added_unique": 435,
+      "new_unique": 1794,
+      "old_entries": 4583,
+      "old_unique": 4583,
+      "removed_unique": 3224
+    },
+    "words_tr_possible.txt": {
+      "added_unique": 6671,
+      "new_unique": 11130,
+      "old_entries": 4769,
+      "old_unique": 4755,
+      "removed_unique": 296
+    }
+  },
+  "counts": {
+    "en": {
+      "accepted_guesses": 8690,
+      "answers": 1172,
+      "unsafe_tagged_answer_candidates": 139
+    },
+    "tr": {
+      "accepted_guesses": 11130,
+      "answers": 1794,
+      "unsafe_tagged_answer_candidates": 1035
+    }
+  },
+  "outputs": {
+    "words_en.txt": {
+      "entries": 1172,
+      "sha256": "053cdfa80b39496181d7d2a3024c95736ccce6696f7711ea586b956f883ef843"
+    },
+    "words_en_possible.txt": {
+      "entries": 8690,
+      "sha256": "05b0ac440f6281a0f68fe4ae65e58fb472adbb2ab84927c929df7aa2261d315e"
+    },
+    "words_tr.txt": {
+      "entries": 1794,
+      "sha256": "3f4479be81b68e4801ac7cc416fc6bd364152ec904aa0b7e617f67e8130464e1"
+    },
+    "words_tr_possible.txt": {
+      "entries": 11130,
+      "sha256": "c096da0812fdaa8f64900a25d9858c72950ef4becd936d01ccd46f59ec519022"
+    }
+  },
+  "policy_sha256": "012d37061c0fb4aba8bb7f9023ca95e61a828de729c5de97ca3e1eb63d3c6993",
+  "schema": 1,
+  "source_records": {
+    "en_lexical_records": 110996,
+    "tr_lexical_records": 287251
+  },
+  "sources": {
+    "attribution_sources": {
+      "scowl": {
+        "sha256": "090575a131b4260926c7a6b30a90aca0f5db5fbb5c46778e0c5855227bf6ebc3",
+        "url": "https://raw.githubusercontent.com/en-wl/wordlist/7e99edab8e32f9f9ea2b15f249ca8d4d67237410/Copyright"
+      },
+      "wordfreq": {
+        "sha256": "d9b104dafe63886af55e7cea7484824e32e12d4e1f57f319923dd643b36d6b15",
+        "url": "https://raw.githubusercontent.com/rspeer/wordfreq/master/NOTICE.md"
+      }
+    },
+    "legacy": {
+      "words_en.txt": "5209b35f823f8b80f0404f863bd80df06d6a966c6eb1016d69f38badc6eed5d0",
+      "words_en_possible.txt": "9df5dad1b44cf1b9e0fa7c3ebff94d69ff7efb59f8691ac88e74e1c7b3da121e",
+      "words_tr.txt": "3ed73e607e26eead39d20a55f1ea75d756d2a5ae69cc0426c698abd4fc1891e2",
+      "words_tr_possible.txt": "317be9daf6d2a9a0ad4a9757be9e85c73e14e07a9131104908ddf0b0e2701772"
+    },
+    "schema": 1,
+    "source_date": "2026-12-11",
+    "sources": {
+      "scowl-pre.txt": {
+        "bytes": 15613777,
+        "sha256": "c4f5cfaabce46bc6fe151c2aa29b121425aa045a14166ed6daaffe2cc872f0f3",
+        "url": "https://raw.githubusercontent.com/en-wl/wordlist/7e99edab8e32f9f9ea2b15f249ca8d4d67237410/data/scowl-pre.txt"
+      },
+      "simple-extract.jsonl.gz": {
+        "bytes": 4726754,
+        "sha256": "79afd871e342db3b87c3f2044ed21efa312e4c4ee006814b57c4cf4536ef70a1",
+        "url": "https://kaikki.org/dictionary/downloads/simple/simple-extract.jsonl.gz"
+      },
+      "tr-extract.jsonl.gz": {
+        "bytes": 45899849,
+        "sha256": "09bc9e87b010dcee5e22c48ae1f8379cef3e4fefaefbb7c8e5453b8c0ea88f6d",
+        "url": "https://kaikki.org/dictionary/downloads/tr/tr-extract.jsonl.gz"
+      }
+    },
+    "wordfreq": {
+      "version": "3.1.1",
+      "wheel_sha256": "4b1c6ecffc6198be3396d5cf871c4423ca71c907c231348d352dd54d62b97473"
+    }
+  }
+}

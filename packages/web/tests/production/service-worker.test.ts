@@ -53,6 +53,7 @@ describe("the built production service worker", () => {
     expect(run.stored).toContain("/");
     expect(run.stored).toContain("/words_en.txt");
     expect(run.stored).toContain("/words_tr.txt");
+    expect(run.stored).toContain("/dictionaries/NOTICE.md");
     expect(run.stored).toContain("/words_tr_possible.txt");
     expect(run.stored.some((path) => path.startsWith("/api/"))).toBe(false);
     expect(run.stored.some((path) => path.endsWith(".js"))).toBe(true);

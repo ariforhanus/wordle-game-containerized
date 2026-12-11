@@ -1,5 +1,95 @@
 # Validation of the readiness changes
 
+## Latest checkpoint — EN/TR source import and frozen original TXT backups
+
+Scope: `feat/en-tr-dictionary-refresh`, based on PR #3 head `2f0e7db` because
+that pipeline PR was still open when this work began. Content review depends on
+PR #3; no main/develop update, automatic merge or deployment is performed.
+This is an intentional vocabulary update, not a promise to retain every former
+accepted guess. Existing daily selection/scoring/authentication and saved puzzle
+handling remain unchanged; the importer does not access the database.
+
+The original four root files were renamed to `words/words_*.txt.backup` before
+replacement. Their bytes match the original backend/frontend copies and are
+verified against original SHA-256 hashes. Backups are never overwritten; the
+original fourteen-entry duplicate baseline is preserved separately. New lists
+are unique, so the active baseline intentionally becomes `{}`. Backups remain
+outside backend/public release resources; Git attributes also preserve their
+bytes under Windows autocrlf.
+
+| Language | Original answers → new | Original unique guesses → new |
+| --- | ---: | ---: |
+| EN | 2,315 → **1,172** | 14,855 → **8,690** |
+| TR | 4,583 → **1,794** | 4,755 → **11,130** |
+
+Actual inputs are ESDB/SCOWL revision `7e99edab8e32f9f9ea2b15f249ca8d4d67237410`,
+Kaikki raw Simple English/Turkish-edition Wiktionary exports and optional batch
+`wordfreq==3.1.1` commonness selection. Source hashes/sizes/URLs, policy, attribution
+and exact added/removed/output counts are committed under `content/dictionaries/`.
+See its README for licensing scope, upstream notices and reproduction. No raw
+dumps or Python runtime dependency are added to the application. The attribution
+notice accompanies backend/root/public data and is precached for offline access.
+
+The importer applies NFC/locale-aware five-letter filtering, metadata exclusions,
+explicit answer exclusions and minimum Zipf 3.5 for answers; English answers also
+require SCOWL head size <=60. Guesses remain broader. Automated source/commonness
+filtering is not a complete human linguistic/content review. The English guess
+pool is deliberately narrower. Old saved answers remain accepted by the existing
+server exception even after removal from current vocabulary.
+
+| Actual command/check | Result |
+| --- | --- |
+| `python3 -m unittest discover -s tests/dictionaries -p 'test_*.py' -v` | **9 passed**; normalization/casing, source parsing/hash refusal, pool selection, backup preflight/repeat application, change report and staging safety |
+| `npm run dictionaries:check` | Passed: all eight generated outputs equal canonical new sources, all answers belong to guesses, no active duplicates |
+| `npm run dictionaries:test` | **25 passed**; current output/report hashes, all four original backups and real Windows-autocrlf preservation included |
+| `npm run test:coverage -w @wordle/web` | **147 passed**, 27 files; V8 lines **76.70%**, branches **72.24%** |
+| `npm run test:production -w @wordle/web` | Application TypeScript/release build and **24 production/cache tests passed**, including offline attribution precaching and dictionary artifact equivalence |
+| `node_modules/.bin/tsc --project /workspace/scratch/content-types.json --noEmit` | Passed; strict extra check of changed production/E2E TypeScript files |
+| Java 21 real-PostgreSQL Maven command below | **267 passed**, zero failures/errors/skips, executable JAR built; runtime test logs load 1,172 EN / 1,794 TR answers |
+| JAR/archive inspection | All four dictionaries and attribution equal canonical source bytes; no `.backup` files in the JAR |
+| Repeat import from verified local source cache | All four active files and the full report reproduced byte-for-byte; original backup hashes unchanged |
+| Fresh Python HTTPS download (`--fetch`, separate empty cache/output directories) | All three downloaded source hashes matched; filtering reproduced all four active files and the full report exactly |
+| Chromium command below | **20 passed**, zero skips/failures: desktop/mobile, actual offline EN/TR, offline attribution, nearby daily/practice/language/Hard Mode/API-cache rules |
+| Real EN/TR API probes through Nginx | Returned answers belong to the new canonical language pools |
+| `git diff --check` | Passed; the four upstream notice copies explicitly retain their original Markdown whitespace via narrowly scoped attributes |
+
+```sh
+/workspace/scratch/dictionary-venv/bin/python scripts/import_dictionaries.py \
+  --cache-dir /workspace/scratch/dictionary-sources \
+  --output-dir /workspace/scratch/curated-dictionaries-final --apply
+
+JAVA_HOME=/workspace/tools/jdk21 \
+MAVEN_OPTS=-Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts \
+TEST_DATABASE_URL=jdbc:postgresql://127.0.0.1:55432/wordle_test \
+/workspace/tools/apache-maven-3.9.11/bin/mvn -B \
+  -s /workspace/scratch/maven-settings.xml \
+  -Dmaven.repo.local=/workspace/scratch/m2 -f backend/pom.xml verify
+
+E2E_BASE_URL=http://localhost:18080 E2E_PRODUCTION=true \
+CHROMIUM_PATH=/usr/bin/chromium \
+E2E_ADMIN_USERNAME=e2e_fixture_admin \
+E2E_ADMIN_PASSWORD=isolated-e2e-bootstrap-password \
+npm run e2e -w @wordle/web -- game.spec.ts practice-review.spec.ts \
+  --grep 'production offline practice|production Nginx|unavailable API uses only curated|late English practice|same-answer Play Again|hard mode rejects|daily visits, reloads' \
+  --project=chromium --project=mobile-chromium --trace off --max-failures=1
+```
+
+Browser checks used a fresh isolated `wordle_content_1211` database, the newly
+packaged backend and stable release assets through production-config Nginx.
+Network-offline cases use real cached files; deliberate API failure/race fixtures
+intercept responses separately. These are automated browser tests, not human or
+physical-device verification. Initial importer development exposed a missing
+staged notice before application and a fixture-only mocked source map error;
+both were corrected without losing originals. Staging paths are now explicitly
+forbidden inside active/public/resource/metadata directories so `--output-dir`
+cannot bypass backups. Python regression tests run in CI without installing
+wordfreq because import-time test dependencies are standard-library only.
+
+Remaining: editorial review of generated vocabulary, retention of source caches
+for mutable Kaikki URLs, PR #3 dependency/rebase and its separate full Docker-image
+acceptance. No hosted CI, full Docker image, Firefox/WebKit, real provider,
+staging or production pass is claimed for this content change.
+
 ## Latest checkpoint — deterministic dictionary pipeline and cache versioning
 
 Scope: `feat/dictionary-pipeline` from `develop@048c2e6`, after confirming PR #2

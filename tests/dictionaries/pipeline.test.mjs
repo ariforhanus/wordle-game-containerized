@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { inspectDictionaries, synchronizeDictionaries, repositoryRoot } from "../../scripts/dictionaries.mjs";
 
 function fixture(t) {
@@ -20,11 +21,18 @@ function fixture(t) {
   return { root, source: name => resolve(canonical, name), baseline: resolve(root, "scripts/dictionary-duplicates.json") };
 }
 
-test("actual EN/TR contents and the fourteen known Turkish duplicate entries remain unchanged", () => {
+test("new EN/TR files match the import report and original backup hashes remain intact", () => {
   const lists = inspectDictionaries();
-  assert.deepEqual(lists.map(list => [list.entries, list.counts.size]), [[2315, 2315], [14855, 14855], [4583, 4583], [4769, 4755]]);
-  assert.equal(Object.keys(lists[3].duplicates).length, 14);
-  assert.ok(Object.values(lists[3].duplicates).every(count => count === 2));
+  const report = JSON.parse(readFileSync(resolve(repositoryRoot, "content/dictionaries/report.json"), "utf8"));
+  const hash = bytes => createHash("sha256").update(bytes).digest("hex");
+  for (const list of lists) {
+    assert.equal(list.entries, report.outputs[list.name].entries);
+    assert.equal(list.counts.size, list.entries);
+    assert.equal(hash(list.bytes), report.outputs[list.name].sha256);
+    assert.equal(hash(readFileSync(resolve(repositoryRoot, "words", list.name + ".backup"))), report.sources.legacy[list.name]);
+  }
+  const original = readFileSync(resolve(repositoryRoot, "words/words_tr_possible.txt.backup"), "utf8").trim().split("\n");
+  assert.equal(original.length - new Set(original.map(word => word.toLocaleUpperCase("tr-TR"))).size, 14);
 });
 
 test("generation creates all eight copies and is byte-identical and idempotent", t => {
@@ -150,6 +158,9 @@ test("Git Windows autocrlf checkouts preserve canonical and generated LF diction
   const paths = inspectDictionaries(root).flatMap(list => [
     `backend/src/main/resources/words/${list.name}`, `words/${list.name}`, `packages/web/public/${list.name}`,
   ]);
+  const backup = "words/words_tr_possible.txt.backup";
+  writeFileSync(resolve(root, backup), readFileSync(resolve(root, "words/words_tr_possible.txt")));
+  paths.push(backup);
   const expected = paths.map(path => readFileSync(resolve(root, path)));
   const git = (...args) => {
     const result = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
@@ -159,7 +170,9 @@ test("Git Windows autocrlf checkouts preserve canonical and generated LF diction
   git("config", "core.autocrlf", "true");
   git("config", "user.name", "Dictionary Fixture");
   git("config", "user.email", "fixture@example.test");
-  paths.forEach((path, index) => writeFileSync(resolve(root, path), expected[index].toString("utf8").replaceAll("\n", "\r\n")));
+  paths.forEach((path, index) => {
+    if (!path.endsWith(".backup")) writeFileSync(resolve(root, path), expected[index].toString("utf8").replaceAll("\n", "\r\n"));
+  });
   git("add", "."); git("commit", "--quiet", "-m", "Fixture");
   paths.forEach(path => rmSync(resolve(root, path)));
   git("checkout", "--", ...paths);

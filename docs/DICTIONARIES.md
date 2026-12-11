@@ -12,8 +12,11 @@ Python, plugin or generation dependency. `scripts/dictionaries.mjs` copies each
 canonical file to both `words/` (legacy compatibility) and `packages/web/public/`
 (release/offline assets). These eight generated copies remain committed so a
 clean checkout has the required files. Do not edit generated copies independently.
-This PR changes no dictionary bytes, ordering, casing, final newline, answer pool,
-guess set, daily algorithm or saved puzzle. It introduces no provenance/license claim.
+The pipeline copies source bytes without changing ordering, casing or final newline.
+The separately reviewed EN/TR content refresh is documented in
+`content/dictionaries/README.md`; it changes active vocabulary and preserves the
+original TXT files under `words/*.txt.backup`. Daily algorithms and saved puzzles
+are unaffected by the file-import tooling.
 
 ## Local workflow
 
@@ -45,11 +48,12 @@ use `tr-TR` uppercase for Turkish (`i → İ`, `ı → I`) and English uppercase
 Every normalized answer must belong to that language's normalized guess set.
 
 `scripts/dictionary-duplicates.json` is an explicit content-debt baseline. The
-Turkish guess list retains **4,769 rows / 4,755 unique normalized words**, with
-fourteen named words occurring twice. Other lists have no duplicate allowance.
-Commands print the known duplicates; adding, removing or changing duplicate counts
-fails validation. A future intentional curation PR must review a baseline change
-explicitly. Generation never silently removes these rows.
+original Turkish guess list had **4,769 rows / 4,755 unique normalized words**,
+with fourteen words occurring twice. These rows remain in the immutable original
+backup, together with `words/dictionary-duplicates.json.backup`. The content
+refresh intentionally deduplicates the new lists and sets the active baseline
+to `{}`. New duplicates fail validation. Future intentional curation must review
+baseline changes explicitly; the synchronization script never removes rows.
 
 ## Build and test integration
 
