@@ -1,8 +1,19 @@
 # Wordle — Önceliklendirilmiş geliştirme ve production hazırlık listesi
 
-Bu liste `fix/security-game-integrity` dalının mevcut kodu ve `VALIDATION.md` sonuçları esas alınarak güncellendi. `[x]` yalnızca uygulanmış ve yerelde doğrulanmış işi gösterir; production kurulumu veya başarılı uzak CI anlamına gelmez. Kısmen mevcut özelliklerin yeni kabul koşulları açık bırakıldı.
+Bu liste `develop` tabanı üzerindeki değişiklikler ve `VALIDATION.md` sonuçları esas alınarak güncellendi. `[x]` yalnızca uygulanmış ve yerelde doğrulanmış işi gösterir; production kurulumu veya başarılı uzak CI anlamına gelmez. Kısmen mevcut özelliklerin yeni kabul koşulları açık bırakıldı.
 
 Önerilen geliştirme sırası: **süre adaleti → toplam puan sıralaması → dil bazlı streak → veri modeli/performans → günlük oyun UX/erişilebilirlik → mevcut dillerin kelime rotasyonu → hesap/operasyon politikaları**. Kullanıcının son kararıyla yeni dil ekleme ertelendi. CI ve yayın güvenliği engelleri bu sıraya paralel çözülür ve production çıkışını engeller. Yerel uygulama/test adımları ile dış ortamda gereken doğrulamaları ayrı izliyoruz.
+
+## PR #3 — Deterministik sözlük pipeline'ı ve cache sürümleme
+
+Kapsam: PR #2'nin birleştiği doğrulanarak `develop@048c2e6` üzerinden `feat/dictionary-pipeline`; hedef develop.
+
+- [x] Mevcut backend `src/main/resources/words/` dosyalarını tek kaynak belirle; kök ve frontend public kopyalarını byte düzeyinde, deterministik üret. Check-only modunda drift'i hata yap; içerik/sıra/encoding değişmesin.
+- [x] EN/TR beş harf/alfabe, Türkçe casing, UTF-8/NFC/LF, eksik/boş dosya, cevap⊆tahmin ve duplicate kontrollerini ekle. Mevcut 14 Türkçe tekrarını açık baseline ile koru ve raporla.
+- [x] Yerel npm build/test/dev ve CI kontrollerini bağla; frontend Docker context girdilerini tamamla. Maven mevcut canonical kaynakları doğrudan paketlemeye devam etsin.
+- [x] Sözlük-only değişikliklerin worker/cache sürümünü değiştirmesini; deterministik hash, eski cache temizliği, offline güncel okuma ve API/private-data dışlamasını regresyon testleriyle doğrula.
+- [x] 25 pipeline (Windows-autocrlf checkout dahil), 147 frontend, 24 production/cache, TypeScript/build, 267 backend ve 20 desktop/mobile Chromium E2E kontrolü geçti. Tüm sözlük dosyaları develop ile byte düzeyinde aynı; sonuçlar VALIDATION.md'de.
+- [ ] Tam frontend Docker image build'ini yeterli disk bulunan ortamda doğrula: bu oturumda VFS disk sınırı nedeniyle tamamlanamadı. Yerel release build/E2E başarısı ayrı; hosted CI, staging ve production sonucu değildir.
 
 ## PR #1 sonrası — offline cevap havuzu, 2026-11-11
 

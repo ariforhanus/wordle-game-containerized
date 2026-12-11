@@ -57,10 +57,10 @@ describe("the built production service worker", () => {
     expect(run.stored.some((path) => path.startsWith("/api/"))).toBe(false);
     expect(run.stored.some((path) => path.endsWith(".js"))).toBe(true);
   });
-  it.each(["en", "tr"])("ships the backend's exact curated %s answer pool in the release", (lang) => {
-    const shipped = readFileSync(new URL(`../../dist/words_${lang}.txt`, import.meta.url), "utf8");
-    const backend = readFileSync(new URL(`../../../../backend/src/main/resources/words/words_${lang}.txt`, import.meta.url), "utf8");
-    expect(shipped).toBe(backend);
+  it.each(["words_en.txt", "words_tr.txt", "words_en_possible.txt", "words_tr_possible.txt"])("ships the canonical %s bytes in the release", (name) => {
+    const shipped = readFileSync(new URL(`../../dist/${name}`, import.meta.url));
+    const backend = readFileSync(new URL(`../../../../backend/src/main/resources/words/${name}`, import.meta.url));
+    expect(shipped).toEqual(backend);
   });
   it.each(["en", "tr"])("serves the cached curated %s answer file without a network request", async (lang) => {
     const run = worker();
@@ -72,6 +72,19 @@ describe("the built production service worker", () => {
     expect(await response).toBe(run.fallback);
     expect(run.caches.match).toHaveBeenCalled();
     expect(run.fetch).not.toHaveBeenCalled();
+  });
+  it("does not redownload or rewrite dictionaries on repeated ordinary reads", async () => {
+    const run = worker();
+    for (let index = 0; index < 3; index++) {
+      let response: Promise<Response> | undefined;
+      run.handlers.get("fetch")!({
+        request: { method: "GET", url: "https://wordle.example/words_en_possible.txt", mode: "cors" },
+        respondWith: (pending: Promise<Response>) => { response = pending; },
+      });
+      expect(await response).toBe(run.fallback);
+    }
+    expect(run.fetch).not.toHaveBeenCalled();
+    expect(run.caches.open).not.toHaveBeenCalled();
   });
   it("activation removes old versions and private API caches without deleting unrelated caches", async () => {
     const run = worker();

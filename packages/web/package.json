@@ -4,6 +4,10 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node ../../scripts/dictionaries.mjs --check",
+    "prebuild": "node ../../scripts/dictionaries.mjs --check",
+    "pretest": "node ../../scripts/dictionaries.mjs --check",
+    "pretest:coverage": "node ../../scripts/dictionaries.mjs --check",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",

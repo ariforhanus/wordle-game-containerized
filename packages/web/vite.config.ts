@@ -1,31 +1,45 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 // Cache only an explicit list of public files. API responses never enter this cache.
-function offlinePublicAssets(): Plugin {
+export function offlinePublicAssets(): Plugin {
+  let publicDirectory: string;
   return {
     name: "wordle-public-offline",
     apply: "build",
+    configResolved(config) { publicDirectory = config.publicDir; },
     generateBundle(_options, bundle) {
+      const publicFiles = [
+        "/manifest.json", "/icons/icon-192.svg",
+        "/words_en.txt", "/words_tr.txt",
+        "/words_en_possible.txt", "/words_tr_possible.txt",
+        "/themes/marvel.json", "/themes/football.json",
+      ];
       const files = [
         "/",
         ...Object.keys(bundle)
           .filter((name) => !name.endsWith(".map"))
+          .sort()
           .map((name) => `/${name}`),
-        "/manifest.json",
-        "/icons/icon-192.svg",
-        "/words_en.txt",
-        "/words_tr.txt",
-        "/words_en_possible.txt",
-        "/words_tr_possible.txt",
-        "/themes/marvel.json",
-        "/themes/football.json",
+        ...publicFiles,
       ];
-      const version = createHash("sha256")
-        .update(JSON.stringify(bundle))
-        .digest("hex")
-        .slice(0, 16);
+      const hash = createHash("sha256");
+      const include = (name: string, content: string | Uint8Array) => {
+        const bytes = typeof content === "string" ? Buffer.from(content, "utf8") : content;
+        hash.update(name).update("\0").update(String(bytes.length)).update("\0").update(bytes);
+      };
+      // Hash emitted bytes and allowlisted public bytes, never timestamps or paths
+      // on the build machine. Dictionary-only releases must invalidate the cache.
+      for (const name of Object.keys(bundle).filter(name => !name.endsWith(".map")).sort()) {
+        const item = bundle[name];
+        include(`/${name}`, item.type === "chunk" ? item.code : item.source);
+      }
+      for (const name of [...publicFiles].sort())
+        include(name, readFileSync(resolve(publicDirectory, `.${name}`)));
+      const version = hash.digest("hex").slice(0, 16);
       const source = `const CACHE="wordle-static-${version}";
 const FILES=${JSON.stringify(files)};
 self.addEventListener("install",event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting()));});
