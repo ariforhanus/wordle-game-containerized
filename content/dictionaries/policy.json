@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "answer_minimum_zipf": 3.5,
   "english_answer_maximum_scowl_size": 60,
   "english_guess_maximum_scowl_size": 80,
@@ -33,7 +33,20 @@
       "SALAK": "insult",
       "AKMAN": "defer uncommon lexical/name homograph",
       "AKTAŞ": "defer uncommon lexical/name homograph",
-      "AKÇIL": "defer uncommon lexical/name homograph"
+      "AKÇIL": "defer uncommon lexical/name homograph",
+      "FAZIL": "defer uncommon lexical/name homograph after source-sense review",
+      "SELİM": "defer uncommon lexical/name homograph after source-sense review",
+      "MUMCU": "defer uncommon occupation/surname homograph after source-sense review",
+      "NEŞET": "defer uncommon lexical/name homograph after source-sense review",
+      "ENVER": "defer uncommon lexical/name homograph after source-sense review",
+      "MELİH": "defer uncommon lexical/name homograph after source-sense review",
+      "SEMRA": "defer uncommon lexical/name homograph after source-sense review",
+      "NEDİM": "defer historical companion/name homograph after source-sense review",
+      "MARAŞ": "defer specialist cucumber-variety/place-name homograph after source-sense review",
+      "GELDİ": "defer specialist land-registry noun/conjugation homograph after source-sense review",
+      "GİTTİ": "defer specialist land-registry noun/conjugation homograph after source-sense review",
+      "İLHAN": "defer historical sovereign-title/name homograph after source-sense review",
+      "FONDA": "defer specialist nautical sense/name homograph after source-sense review"
     }
   }
 }

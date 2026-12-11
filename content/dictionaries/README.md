@@ -24,8 +24,8 @@ report/baseline/tests, rather than mix old and new source files.
 
 | Language | Original answers | New answers | Original unique guesses | New unique guesses |
 | --- | ---: | ---: | ---: | ---: |
-| EN | 2,315 | 1,172 | 14,855 | 8,690 |
-| TR | 4,583 | 1,794 | 4,755 | 11,130 |
+| EN | 2,315 | 1,210 | 14,855 | 9,088 |
+| TR | 4,583 | 1,699 | 4,755 | 11,130 |
 
 The English accepted vocabulary deliberately becomes narrower. These are new
 source-derived pools, not an assertion that every former guess was invalid.
@@ -39,7 +39,9 @@ The importer never connects to the database or rewrites saved puzzles.
 - ESDB/SCOWL revision `7e99edab8e32f9f9ea2b15f249ca8d4d67237410`
   (`2026.02.25`): size <=80 lowercase lexical heads and standalone literal forms
   contribute English guesses. Proper-name/uppercase/abbreviation classes are
-  skipped. Complex source notation is skipped, not guessed at.
+  skipped. Spelling/variant prefixes, brace metadata and literal continuation
+  forms within a verified lexical group are parsed; complex source notation
+  and bound affixes are skipped, not guessed at.
 - Kaikki/Wiktextract raw Simple English and Turkish-edition Wiktionary exports:
   only `en`/`tr` lexical entries with a definition are considered. Five-letter
   headwords and attested forms contribute guesses. Romanizations and other
@@ -48,7 +50,11 @@ The importer never connects to the database or rewrites saved puzzles.
   This is a frozen corpus-based heuristic, not a live usage statistic. English
   answers also require an ESDB lexical head at size <=60.
 - Answers require a lowercase, defined primary lexical sense. Form-of-only,
-  proper-name and unsafe/rare/obsolete/dialectal annotations are filtered;
+  proper-name and unsafe/rare/obsolete/dialectal annotations are filtered.
+  Conjugated-form categories are also filtered for answers only. Obsolete
+  **sense** categories are honored, but page-level obsolete categories alone
+  do not exclude a word: this source also labels living words such as İPTAL,
+  TAKAS and MEZUN that way;
   `policy.json` contains explicit reviewable exclusions for ambiguous or
   unsuitable answers. Commonness and metadata are imperfect: this is automated
   filtering, not comprehensive linguistic/human approval of every word.
@@ -56,7 +62,8 @@ The importer never connects to the database or rewrites saved puzzles.
 NFC normalization and Turkish `i → İ`, `ı → I` casing precede deterministic
 sorting/deduplication. Only five letters from the existing game alphabets are
 accepted. Accents are not silently transliterated and new letters are not added.
-Every answer belongs to its language's guess set. Broad guess pools can retain
+Every answer belongs to its language's guess set. See [QUALITY_REVIEW.md](QUALITY_REVIEW.md)
+for the bounded vocabulary spot check, source-parser fixes and remaining limits. Broad guess pools can retain
 attested uncommon or vulgar guesses; these are not automatically answer candidates.
 
 `sources.json` records actual source URLs, compressed/source-file hashes, sizes,

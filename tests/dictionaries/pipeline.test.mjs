@@ -35,6 +35,21 @@ test("new EN/TR files match the import report and original backup hashes remain 
   assert.equal(original.length - new Set(original.map(word => word.toLocaleUpperCase("tr-TR"))).size, 14);
 });
 
+test("reviewed source variants and living Turkish heads survive answer filtering", () => {
+  const pools = Object.fromEntries(inspectDictionaries().map(list => [list.name, list.counts]));
+  for (const word of ["ARBOR", "SABER", "PIXIE", "LEFTY", "MOMMA"])
+    assert.ok(pools["words_en_possible.txt"].has(word), `${word} remains an accepted guess`);
+  for (const word of ["NIGHT", "STORY", "COLOR", "CHECK"])
+    assert.ok(pools["words_en.txt"].has(word), `${word} remains an eligible answer`);
+  for (const word of ["İPTAL", "TAKAS", "MEZUN", "SADIK"])
+    assert.ok(pools["words_tr.txt"].has(word), `${word} is not removed by a page-level obsolete category`);
+  for (const word of ["DİKTİ", "İNMİŞ", "İÇMİŞ", "KALDI", "FAZIL", "SELİM", "MUMCU", "NEŞET",
+    "ENVER", "MELİH", "SEMRA", "NEDİM", "MARAŞ", "GELDİ", "GİTTİ", "İLHAN", "FONDA"]) {
+    assert.ok(pools["words_tr_possible.txt"].has(word), `${word} remains a valid guess`);
+    assert.ok(!pools["words_tr.txt"].has(word), `${word} is not selected as an answer`);
+  }
+});
+
 test("generation creates all eight copies and is byte-identical and idempotent", t => {
   const { root } = fixture(t);
   assert.equal(synchronizeDictionaries(root, { write: true }).drift.length, 8);

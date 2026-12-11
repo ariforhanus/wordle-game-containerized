@@ -1,6 +1,6 @@
 # Validation of the readiness changes
 
-## Latest checkpoint — EN/TR source import and frozen original TXT backups
+## Latest checkpoint — EN/TR content quality follow-up and frozen TXT backups
 
 Scope: `feat/en-tr-dictionary-refresh`, based on PR #3 head `2f0e7db` because
 that pipeline PR was still open when this work began. Content review depends on
@@ -19,8 +19,8 @@ bytes under Windows autocrlf.
 
 | Language | Original answers → new | Original unique guesses → new |
 | --- | ---: | ---: |
-| EN | 2,315 → **1,172** | 14,855 → **8,690** |
-| TR | 4,583 → **1,794** | 4,755 → **11,130** |
+| EN | 2,315 → **1,210** | 14,855 → **9,088** |
+| TR | 4,583 → **1,699** | 4,755 → **11,130** |
 
 Actual inputs are ESDB/SCOWL revision `7e99edab8e32f9f9ea2b15f249ca8d4d67237410`,
 Kaikki raw Simple English/Turkish-edition Wiktionary exports and optional batch
@@ -39,16 +39,16 @@ server exception even after removal from current vocabulary.
 
 | Actual command/check | Result |
 | --- | --- |
-| `python3 -m unittest discover -s tests/dictionaries -p 'test_*.py' -v` | **9 passed**; normalization/casing, source parsing/hash refusal, pool selection, backup preflight/repeat application, change report and staging safety |
+| `python3 -m unittest discover -s tests/dictionaries -p 'test_*.py' -v` | **12 passed**; normalization/casing, source parsing/hash refusal, pool selection, backup preflight/repeat application, change report and staging safety |
 | `npm run dictionaries:check` | Passed: all eight generated outputs equal canonical new sources, all answers belong to guesses, no active duplicates |
-| `npm run dictionaries:test` | **25 passed**; current output/report hashes, all four original backups and real Windows-autocrlf preservation included |
+| `npm run dictionaries:test` | **26 passed**; current output/report hashes, all four original backups and real Windows-autocrlf preservation included |
 | `npm run test:coverage -w @wordle/web` | **147 passed**, 27 files; V8 lines **76.70%**, branches **72.24%** |
 | `npm run test:production -w @wordle/web` | Application TypeScript/release build and **24 production/cache tests passed**, including offline attribution precaching and dictionary artifact equivalence |
 | `node_modules/.bin/tsc --project /workspace/scratch/content-types.json --noEmit` | Passed; strict extra check of changed production/E2E TypeScript files |
-| Java 21 real-PostgreSQL Maven command below | **267 passed**, zero failures/errors/skips, executable JAR built; runtime test logs load 1,172 EN / 1,794 TR answers |
+| Java 21 real-PostgreSQL Maven command below | **267 passed**, zero failures/errors/skips, executable JAR built; runtime test logs load 1,210 EN / 1,699 TR answers |
 | JAR/archive inspection | All four dictionaries and attribution equal canonical source bytes; no `.backup` files in the JAR |
 | Repeat import from verified local source cache | All four active files and the full report reproduced byte-for-byte; original backup hashes unchanged |
-| Fresh Python HTTPS download (`--fetch`, separate empty cache/output directories) | All three downloaded source hashes matched; filtering reproduced all four active files and the full report exactly |
+| Initial-import HTTPS download (`--fetch`, separate empty cache/output directories) | Previously passed on `8f717ca`: all three downloaded source hashes matched and the then-current outputs/report reproduced exactly. Not repeated for this follow-up; the same pinned cached inputs were verified and reproduced with the corrected importer |
 | Chromium command below | **20 passed**, zero skips/failures: desktop/mobile, actual offline EN/TR, offline attribution, nearby daily/practice/language/Hard Mode/API-cache rules |
 | Real EN/TR API probes through Nginx | Returned answers belong to the new canonical language pools |
 | `git diff --check` | Passed; the four upstream notice copies explicitly retain their original Markdown whitespace via narrowly scoped attributes |
@@ -56,7 +56,7 @@ server exception even after removal from current vocabulary.
 ```sh
 /workspace/scratch/dictionary-venv/bin/python scripts/import_dictionaries.py \
   --cache-dir /workspace/scratch/dictionary-sources \
-  --output-dir /workspace/scratch/curated-dictionaries-final --apply
+  --output-dir /workspace/scratch/dictionary-quality-reviewed --apply
 
 JAVA_HOME=/workspace/tools/jdk21 \
 MAVEN_OPTS=-Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts \
@@ -68,13 +68,17 @@ TEST_DATABASE_URL=jdbc:postgresql://127.0.0.1:55432/wordle_test \
 E2E_BASE_URL=http://localhost:18080 E2E_PRODUCTION=true \
 CHROMIUM_PATH=/usr/bin/chromium \
 E2E_ADMIN_USERNAME=e2e_fixture_admin \
-E2E_ADMIN_PASSWORD=isolated-e2e-bootstrap-password \
+E2E_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" \
 npm run e2e -w @wordle/web -- game.spec.ts practice-review.spec.ts \
   --grep 'production offline practice|production Nginx|unavailable API uses only curated|late English practice|same-answer Play Again|hard mode rejects|daily visits, reloads' \
   --project=chromium --project=mobile-chromium --trace off --max-failures=1
 ```
 
-Browser checks used a fresh isolated `wordle_content_1211` database, the newly
+`E2E_ADMIN_PASSWORD` was set locally to an isolated test-fixture credential; the
+credential is omitted from the copyable command above. No production credential
+was used or introduced.
+
+Browser checks used a fresh isolated `wordle_quality_review` database, the newly
 packaged backend and stable release assets through production-config Nginx.
 Network-offline cases use real cached files; deliberate API failure/race fixtures
 intercept responses separately. These are automated browser tests, not human or
@@ -85,7 +89,17 @@ forbidden inside active/public/resource/metadata directories so `--output-dir`
 cannot bypass backups. Python regression tests run in CI without installing
 wordfreq because import-time test dependencies are standard-library only.
 
-Remaining: editorial review of generated vocabulary, retention of source caches
+The bounded follow-up review and its exact methodology/limits are in
+`content/dictionaries/QUALITY_REVIEW.md`. Relative to initial content commit
+`8f717ca`, ESDB field parsing restores 398 guesses and 38 eligible answer heads;
+TR category filtering removes 82 form-only answers and 13 additional documented
+editorial deferrals. All TR guesses remain accepted. Whole-page obsolete tags
+alone are deliberately insufficient: the pinned source also marks İPTAL, TAKAS,
+MEZUN and SADIK obsolete despite current senses. Regression tests retain those
+words and exclude the reviewed forms only from the answer pool. The source
+manifest/attribution and immutable backups are unchanged.
+
+Remaining: full native-speaker editorial review of generated vocabulary, retention of source caches
 for mutable Kaikki URLs, PR #3 dependency/rebase and its separate full Docker-image
 acceptance. No hosted CI, full Docker image, Firefox/WebKit, real provider,
 staging or production pass is claimed for this content change.
@@ -140,7 +154,7 @@ TEST_DATABASE_URL=jdbc:postgresql://127.0.0.1:55432/wordle_test \
 E2E_BASE_URL=http://localhost:18080 E2E_PRODUCTION=true \
 CHROMIUM_PATH=/usr/bin/chromium \
 E2E_ADMIN_USERNAME=e2e_fixture_admin \
-E2E_ADMIN_PASSWORD=isolated-e2e-bootstrap-password \
+E2E_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" \
 npm run e2e -w @wordle/web -- game.spec.ts practice-review.spec.ts \
   --grep 'production offline practice|production Nginx|unavailable API uses only curated|late English practice|same-answer Play Again|hard mode rejects|daily visits, reloads' \
   --project=chromium --project=mobile-chromium --trace off --max-failures=1

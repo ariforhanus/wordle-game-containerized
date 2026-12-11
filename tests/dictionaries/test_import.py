@@ -69,6 +69,51 @@ class DictionaryImportTests(unittest.TestCase):
         self.assertNotIn("ALDIM", eligible["tr"])
         self.assertEqual(guesses["en"], {"APPLE"})
 
+    def test_scowl_spelling_prefixes_metadata_and_grouped_literal_inflections(self):
+        path = self.root / "scowl.txt"
+        path.write_text("35: A Cv: arbor <n>: arbors\n"
+                        "35: A: saber <n>\n35: Av B: sabre <n>\n"
+                        "35: _: pixie <n>\n50: _: lefty <n>\n"
+                        "35: _V {2}: momma <n> {mother}: mommas\n\n"
+                        "35: mint <n>\n35: - <n>: mints, mint's\n"
+                        "35: A: -mint <v>: mints, minting\n", encoding="utf8")
+        heads, forms = importer.scowl_words(path)
+        self.assertEqual(heads, {"ARBOR": 35, "SABER": 35, "SABRE": 35,
+                                 "PIXIE": 35, "LEFTY": 50, "MOMMA": 35})
+        self.assertEqual(forms, {"MINTS"})
+
+    def test_scowl_does_not_invent_words_from_affixes_names_or_orphan_continuations(self):
+        path = self.root / "scowl.txt"
+        path.write_text("35: - <n>: fakes\n\n"
+                        "35: Alice <n/person>\n35: - <n>: alics\n\n"
+                        "35: cyber-\n35: - <n>: cybes\n\n"
+                        "35: mint <n>\n\n35: - <n>: mints\n\n"
+                        "35: UNKNOWN: bogus <n>\n35: - <n>: bogus\n",
+                        encoding="utf8")
+        self.assertEqual(importer.scowl_words(path), ({}, set()))
+
+    def test_wiktionary_obsolete_and_conjugated_categories_only_filter_answers(self):
+        path = self.root / "categories.jsonl.gz"
+        def entry(word, category=None, sense_category=None):
+            return {"word": word, "lang_code": "tr", "pos": "verb",
+                    "categories": [category] if category else [],
+                    "senses": [{"glosses": ["fixture"],
+                                "categories": [sense_category] if sense_category else []}]}
+        rows = [entry("fazıl", sense_category="Türkçe dilinde artık kullanılmayan sözcükler"),
+                entry("dikti", "Türkçe çekimli eylemler"),
+                entry("inmiş", sense_category="Turkish verb forms"),
+                entry("selim", sense_category="Turkish obsolete terms"),
+                entry("şeker", sense_category="Turkish obsolete terms"),
+                entry("şeker"),  # A separate living lexical entry remains eligible.
+                entry("iptal", "Türkçe dilinde artık kullanılmayan sözcükler"),
+                entry("kitap", "Arapça kökenli Türkçe sözcükler")]
+        with gzip.open(path, "wt", encoding="utf8") as output:
+            output.write("\n".join(json.dumps(row, ensure_ascii=False) for row in rows))
+        guesses, eligible, unsafe, _ = importer.wiki_words([path])
+        self.assertEqual(guesses["tr"], {"FAZIL", "DİKTİ", "İNMİŞ", "SELİM", "ŞEKER", "KİTAP", "İPTAL"})
+        self.assertEqual(eligible["tr"], {"ŞEKER", "KİTAP", "İPTAL"})
+        self.assertEqual(unsafe["tr"], set())
+
     def test_missing_source_and_hash_mismatch_fail_without_fetching(self):
         spec = {"sha256": importer.digest(b"expected"), "url": "https://example.test/file"}
         with patch.object(importer.urllib.request, "urlopen") as fetch:

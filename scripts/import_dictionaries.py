@@ -21,6 +21,8 @@ NAMES = [f"words_{lang}{suffix}.txt" for lang in ("en", "tr") for suffix in ("",
 POS = {"noun", "verb", "adj", "adv", "pron", "det", "prep", "postp", "conj", "intj", "particle", "num", "article"}
 UNSAFE = re.compile(r"\b(vulgar|offensive|derogatory|pejorative|obscene|profanity|taboo|slang|archaic|obsolete|rare|dialectal|nonstandard|kaba|argo|hakaret|küfür|eskimiş|nadir)\b", re.I)
 PROPER = re.compile(r"proper.?noun|personal.?name|given.?name|surname|özel ad|kişi adı|erkek adı|kadın adı|soyadı", re.I)
+INFLECTION_CATEGORY = re.compile(r"\b(?:inflected forms|verb forms)\b|çekimli eylemler", re.I)
+OBSOLETE_CATEGORY = re.compile(r"\b(?:archaic|obsolete)\b|artık kullanılmayan", re.I)
 
 
 def digest(data):
@@ -71,19 +73,35 @@ def source_file(cache, name, spec, fetch=False):
 
 def scowl_words(path, maximum=80):
     heads, forms = {}, set()
+    lexical_context = False
     for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            lexical_context = False
+            continue
         if line.lstrip().startswith("#") or ":" not in line:
             continue
         header, body = line.split(":", 1)
         sizes = [int(value) for value in re.findall(r"\b\d+\b", re.sub(r"\[[^]]*\]", "", header))]
         if not sizes or min(sizes) > maximum:
+            lexical_context = False
             continue
-        match = re.fullmatch(r"\s*([a-z]+)\s*(?:<([^>]*)>)?(?:\s*:\s*(.*))?", body)
+        # ESDB uses spelling/variant prefixes (A, Av B, _, _V) and separate
+        # brace metadata. Parse these fields, never strip punctuation from words.
+        body = re.sub(r"(?<!\S)\{[^{}]*\}", "", body).strip()
+        prefix, separator, remainder = body.partition(":")
+        if separator and prefix.split() and all(re.fullmatch(r"[ABCDZ_][vV]?", token) for token in prefix.split()):
+            body = remainder.strip()
+        match = re.fullmatch(r"\s*(-?[a-z]+|-)\s*(?:<([^>]*)>)?(?:\s*:\s*(.*))?", body)
         if not match or any(tag in (match[2] or "") for tag in ("name", "upper", "person", "place", "abbr")):
+            lexical_context = False
             continue
-        word = normalize(match[1], "en")
-        if word:
-            heads[word] = min(heads.get(word, 100), min(sizes))
+        if not match[1].startswith("-"):
+            lexical_context = True
+            word = normalize(match[1], "en")
+            if word:
+                heads[word] = min(heads.get(word, 100), min(sizes))
+        elif not lexical_context:
+            continue
         # Only standalone literal forms. Do not guess at complex ESDB syntax,
         # clipped forms, parenthesized alternatives or annotations.
         for form in (match[3] or "").split(","):
@@ -120,7 +138,13 @@ def wiki_words(paths):
                     labels = " ".join(str(value) for sense in senses for key in ("tags", "raw_tags") for value in sense.get(key, []))
                     if UNSAFE.search(labels) or any(re.search(r"\((?:[^)]*\b)?(?:vulgar|offensive|kaba|argo)\b", gloss, re.I) for sense in defined for gloss in sense.get("glosses", [])):
                         unsafe[lang].add(word)
-                    primary = [sense for sense in defined if not sense.get("form_of") and "form-of" not in sense.get("tags", [])]
+                    primary = [sense for sense in defined
+                               if not sense.get("form_of") and "form-of" not in sense.get("tags", [])
+                               and not INFLECTION_CATEGORY.search(categories + " " + " ".join(map(str, sense.get("categories", []))))
+                               # Entry-level obsolete categories also label living
+                               # senses (e.g. iptal). Only sense-scoped evidence is
+                               # automatic; reviewed ambiguous heads use policy.json.
+                               and not OBSOLETE_CATEGORY.search(" ".join(map(str, sense.get("categories", []))))]
                     if primary and not PROPER.search(" ".join(gloss for sense in primary for gloss in sense.get("glosses", []))):
                         eligible[lang].add(word)
                 for form in entry.get("forms", []):
