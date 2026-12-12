@@ -3,6 +3,10 @@
 .vscode/
 *.iml
 
+# Optional Python dictionary-import tooling
+__pycache__/
+.dictionary-cache/
+
 # OS
 .DS_Store
 Thumbs.db

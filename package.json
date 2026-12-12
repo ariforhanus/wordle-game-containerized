@@ -5,6 +5,9 @@
     "packages/*"
   ],
   "scripts": {
+    "dictionaries:generate": "node scripts/dictionaries.mjs --write",
+    "dictionaries:check": "node scripts/dictionaries.mjs --check",
+    "dictionaries:test": "node --test tests/dictionaries/*.test.mjs",
     "dev": "npm run dev -w @wordle/web",
     "build": "npm run build -w @wordle/web",
     "preview": "npm run preview -w @wordle/web",

@@ -740,6 +740,17 @@ test("production Nginx serves security headers and a non-cacheable worker", asyn
   expect(response.headers()["content-security-policy"]).toContain(
     "object-src 'none'",
   );
+  // The /themes SPA route shares a name with the static theme-data directory.
+  // It must serve the app without a directory redirect to the container's port.
+  for (const route of ["/themes", "/themes/"]) {
+    const themes = await context.request.get(route, { maxRedirects: 0 });
+    expect(themes.status()).toBe(200);
+    expect(await themes.text()).toContain('<div id="root"');
+  }
+  const themeData = await context.request.get("/themes/marvel.json");
+  expect(themeData.status()).toBe(200);
+  expect(themeData.headers()["content-type"]).toContain("application/json");
+  expect(await themeData.json()).toBeTruthy();
   const script = await context.request.get("/sw.js");
   expect(script.status()).toBe(200);
   expect(script.headers()["cache-control"]).toContain("no-cache");
@@ -772,6 +783,13 @@ test("production offline practice keeps every API response out of caches", async
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator(".board")).toBeVisible();
+  const credits = await page.evaluate(() => fetch("/dictionaries/NOTICE.md").then(response => {
+    if (!response.ok) throw new Error("Offline dictionary attribution unavailable");
+    return response.text();
+  }));
+  expect(credits).toContain("Wiktionary contributors");
+  expect(credits).toContain("Robyn Speer");
+  expect(credits).toContain("Kevin Atkinson");
   expect(
     await page.evaluate(() =>
       fetch("/api/v1/auth/me")
@@ -805,6 +823,32 @@ for (const lang of ["en", "tr"]) {
     for (const letter of answer!) await page.locator(".keyboard").getByRole("button", { name: letter, exact: true }).click();
     await page.locator(".keyboard").getByRole("button", { name: "ENTER", exact: true }).click();
     await expect(page.getByRole("dialog")).toContainText(answer!);
+  });
+}
+
+for (const answer of ["KÖPEK", "EKMEK"]) {
+  test(`production offline practice can select restored TR answer ${answer}`, async ({ page, context }) => {
+    test.skip(!process.env.E2E_PRODUCTION, "Requires the release service worker and Nginx");
+    const response = await context.request.get("/words_tr.txt");
+    expect(response.ok()).toBe(true);
+    const pool = [...new Set((await response.text()).split("\n")
+      .map(word => word.trim().normalize("NFC").toLocaleUpperCase("tr-TR"))
+      .filter(word => /^[A-ZÇĞİÖŞÜ]{5}$/.test(word)))];
+    const index = pool.indexOf(answer);
+    expect(index).toBeGreaterThanOrEqual(0);
+    await context.addInitScript(random => {
+      localStorage.setItem("wordle_lang", "tr");
+      Math.random = () => random;
+    }, (index + 0.5) / pool.length);
+    await page.goto("/game");
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await expect(page.getByRole("grid")).toBeVisible();
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.getByRole("grid")).toBeVisible();
+    for (const letter of answer) await page.locator(".keyboard").getByRole("button", { name: letter, exact: true }).click();
+    await page.locator(".keyboard").getByRole("button", { name: "ENTER", exact: true }).click();
+    await expect(page.getByRole("dialog")).toContainText(answer);
   });
 }
 

@@ -1,8 +1,53 @@
 # Wordle — Önceliklendirilmiş geliştirme ve production hazırlık listesi
 
-Bu liste `fix/security-game-integrity` dalının mevcut kodu ve `VALIDATION.md` sonuçları esas alınarak güncellendi. `[x]` yalnızca uygulanmış ve yerelde doğrulanmış işi gösterir; production kurulumu veya başarılı uzak CI anlamına gelmez. Kısmen mevcut özelliklerin yeni kabul koşulları açık bırakıldı.
+Bu liste `develop` tabanı üzerindeki değişiklikler ve `VALIDATION.md` sonuçları esas alınarak güncellendi. `[x]` yalnızca uygulanmış ve yerelde doğrulanmış işi gösterir; production kurulumu veya başarılı uzak CI anlamına gelmez. Kısmen mevcut özelliklerin yeni kabul koşulları açık bırakıldı.
 
 Önerilen geliştirme sırası: **süre adaleti → toplam puan sıralaması → dil bazlı streak → veri modeli/performans → günlük oyun UX/erişilebilirlik → mevcut dillerin kelime rotasyonu → hesap/operasyon politikaları**. Kullanıcının son kararıyla yeni dil ekleme ertelendi. CI ve yayın güvenliği engelleri bu sıraya paralel çözülür ve production çıkışını engeller. Yerel uygulama/test adımları ile dış ortamda gereken doğrulamaları ayrı izliyoruz.
+
+## PR #4 — Bağımlılık güvenliği ve uzak E2E engelleri
+
+Kapsam: `feat/en-tr-dictionary-refresh`; PR #4 **taslak**, hedef **develop**. Bu
+kontrol noktası önceki sözlük sonuçlarını değiştirmez; tam komutlar ve sınırlar
+`VALIDATION.md` içindedir. Yeni push sonrası uzak işlerin gerçek durumları mevcut
+[PR #4 açıklamasında](https://github.com/ariforhanus/wordle-game-containerized/pull/4)
+ayrı ayrı güncellenir; yerel başarı uzak CI başarısı sayılmaz.
+
+- [x] `i18next 24.2.3 → 26.3.4` ve geçişli `ws 8.22.2 → 8.23.0` için ilk düzeltilmiş uyumlu sürümleri seç; diğer paketleri/word pool'ları değiştirme. Temiz kurulum ve tam `npm audit`: **0 açık**; force/override/bastırma yok.
+- [x] Sözlük/casing/cevap-tahmin ayrımını koru: **27 pipeline + 14 importer + 147 frontend + 24 production/cache** testi; TypeScript ve release build geçti. Bu tur backend testi yeniden çalıştırılmış sayılmıyor.
+- [x] Gerçek Nginx ve backend ile **24 desktop/mobile Chromium** testi geçti; KÖPEK/EKMEK offline seçimi/kazanması ve yönlendirme regresyonu dahil. Kelime dosyaları, raporlar ve orijinal yedekler byte düzeyinde aynı.
+- [x] Önceki hosted E2E iptalini incele: sağlayıcı annotation'ı **15 dakika job timeout**; 212 test/tek worker, test adımında hata/tekrarlar var. Yerelde `/themes` dizin yönlendirmesini yeniden üret ve tek satırlık Nginx fallback düzeltmesi/regresyon kontrolü ekle. Dört mevcut tarayıcı projesini ayrı job'lara böl; timeout/test/retry/güvenlik kontrollerini azaltma; line reporter ve iptalde artifact desteği ekle.
+- [x] İlk yeni hosted push/PR koşularını gerçekten incele: `6066142` için frontend/backend/preview geçti (backend **267 test**); dört E2E ve security başarısızdı, iptal değildi. Nginx ortak-IP `429` fixture çakışması ve Jammy glibc **CVE-2026-136270** ayrı kök nedenler olarak kaydedildi.
+- [x] Production/preview kotalarını değiştirmeden yalnızca işlevsel E2E imajında dry-run accounting kullan. Önce gerçek kota ile `401+429`, sonra fixture ile yalnızca `401` gerektiren ayrı Nginx kapısı ekle; iki yerel probe geçti. Backend rate-limit testlerini/429 UI vakalarını kaldırma.
+- [x] Yalnızca mevcut üç glibc paketini apt kurulumunda yenile; yerel gerçek paket/JRE kontrolü `libc-bin`, `libc6`, `locales` **2.35-0ubuntu3.19** ve çalışan Java 21 doğruladı. Image taramasını bastırma; yeni hosted image/Trivy ve tam tarayıcı sonuçlarını PR açıklamasında ayrıca doğrula.
+- [x] `968ec13` için iki hosted koşuda da frontend/backend/preview ve dört E2E işi geçti: toplam **200 tarayıcı testi başarılı, 12 özel SMTP/outbox-harness testi atlandı**, hata/flaky/iptal yok. Backend image/JAR HIGH/CRITICAL taraması temiz; security işi yalnızca ardından açığa çıkan frontend Alpine taramasında başarısızdı (27 bulgu, 14 paket).
+- [x] Frontend ve E2E runtime'ında yalnızca raporlanan 14 Alpine paketine üretici yamalarını uygula; gerçek yerel upgrade ve `nginx -t` geçti. Nginx/Alpine sürümü, USER 101, production kota/başlıkları ve scanner eşikleri korunuyor. Bu son paket düzeltmesinin yeni uzak sonuçları PR açıklamasında ayrıca kaydedilir; önceki yeşil sonuçlarla karıştırılmaz.
+- [x] Nihai uygulama revizyonu **1b23ac2** için push **49002635591** ve PR **49002641264** CI sonuçlarını loglarıyla doğrula: iki koşuda da **8/8 iş geçti**; başarısız/iptal/atlanan iş yok. **267 backend**, **147 frontend**, **27+14 sözlük**, **24 production/cache** ve **200 tarayıcı** testi geçti; **12 özel SMTP/outbox-harness testi atlandı ve bu koşularda doğrulanmış sayılmıyor**. İki image/JAR taraması HIGH/CRITICAL açısından temiz, npm audit sıfır açık. Bu son kayıt yalnızca belge değişikliğidir; belge-head CI sonucu ayrıca PR açıklamasında takip edilir.
+- [ ] **PR #3 hâlâ OPEN** (`feat/dictionary-pipeline@2f0e7db`); bağımlılık kaldırılmadı, rebase/merge yapılmadı. Birleştirildikten sonra güncel develop üzerine dikkatli rebase ve insan incelemesi gerekir; bu görev PR #3'ü birleştirmez.
+- [ ] Editoryal sözlük incelemesini ve başarısız/doğrulanmamış hosted kapıları insan incelemesiyle kapatmadan PR #4'ü hazır/merge edilmiş kabul etme. Main/develop değişmedi, deploy yok.
+
+## EN/TR kaynaklardan sözlük yenileme ve orijinal yedekler
+
+Kapsam: PR #3 henüz açık olduğundan `2f0e7db` üzerinden ayrı `feat/en-tr-dictionary-refresh`; önce PR #3 birleşmeli, sonra içerik commit'i güncel develop üzerine alınmalı. PR #3 dalı değiştirilmedi.
+
+- [x] Orijinal dört TXT'yi `words/*.txt.backup` adlarıyla koru; SHA-256 ve Windows-autocrlf testleriyle birebir doğrula. Eski duplicate baseline'ı da koru; yedekler uygulama/public çıktısına girmesin.
+- [x] ESDB/SCOWL ve Kaikki/Vikisözlük kaynaklarını Python ile işle; kaynak sürüm/hash, isteğe bağlı wordfreq 3.1.1, atıflar ve açık filtre politikasını kaydet. Runtime'a yeni API/Python bağımlılığı ekleme.
+- [x] Yeni EN 1.266 cevap / 9.088 tahmin; TR 1.823 cevap / 11.130 tahmin üret. NFC/Türkçe casing, metadata/yaygınlık filtresi, benzersizlik ve cevap⊆tahmin kurallarını doğrula. Yeni listelerin isimlerini koru ve pipeline ile eşitle.
+- [x] EN varyant/çekim parser eksiklerini ve TR çekimli fiil kategorilerini düzelt; hatalı geniş “eskimiş” kategorileriyle İPTAL/TAKAS gibi güncel kelimeleri eleme. 13 incelenmiş nadir homografı gerekçeleriyle cevap listesinden ertele; tahmin havuzunda koru. İnceleme yöntemi ve sınırlar: `content/dictionaries/QUALITY_REVIEW.md`.
+- [x] KÖPEK/EKMEK kaybını kaynak anlamlarına kadar izle; ek argo/hakaret/ağız/nadir anlamın normal anlamı elemesini her iki dilde anlam bazlı filtreyle düzelt. Tahmin listeleri ve açık cevap dışlamalarını koru; eski sürümde başarısız regresyonu ve iki kelime için gerçek offline tarayıcı testlerini ekle.
+- [x] 14 Python, 27 pipeline, 147 frontend, 24 production/cache, 267 backend ve 24 desktop/mobile Chromium E2E testi geçti. Aynı kaynaklardan dosya/rapor tekrarı birebir; offline atıflar da doğrulandı. Komutlar VALIDATION.md'de.
+- [ ] Otomatik filtrelenmiş cevap havuzlarının editoryal/dilsel incelemesini tamamla; bütün kelimelerin insan tarafından onaylandığı iddia edilmiyor.
+- [ ] PR #3 bağımlılığı ve develop üzerine yeniden tabanlama/insan incelemesi tamamlanmadan merge etme. Deploy yapılmadı.
+
+## PR #3 — Deterministik sözlük pipeline'ı ve cache sürümleme
+
+Kapsam: PR #2'nin birleştiği doğrulanarak `develop@048c2e6` üzerinden `feat/dictionary-pipeline`; hedef develop.
+
+- [x] Mevcut backend `src/main/resources/words/` dosyalarını tek kaynak belirle; kök ve frontend public kopyalarını byte düzeyinde, deterministik üret. Check-only modunda drift'i hata yap; içerik/sıra/encoding değişmesin.
+- [x] EN/TR beş harf/alfabe, Türkçe casing, UTF-8/NFC/LF, eksik/boş dosya, cevap⊆tahmin ve duplicate kontrollerini ekle. Mevcut 14 Türkçe tekrarını açık baseline ile koru ve raporla.
+- [x] Yerel npm build/test/dev ve CI kontrollerini bağla; frontend Docker context girdilerini tamamla. Maven mevcut canonical kaynakları doğrudan paketlemeye devam etsin.
+- [x] Sözlük-only değişikliklerin worker/cache sürümünü değiştirmesini; deterministik hash, eski cache temizliği, offline güncel okuma ve API/private-data dışlamasını regresyon testleriyle doğrula.
+- [x] 25 pipeline (Windows-autocrlf checkout dahil), 147 frontend, 24 production/cache, TypeScript/build, 267 backend ve 20 desktop/mobile Chromium E2E kontrolü geçti. Tüm sözlük dosyaları develop ile byte düzeyinde aynı; sonuçlar VALIDATION.md'de.
+- [ ] Tam frontend Docker image build'ini yeterli disk bulunan ortamda doğrula: bu oturumda VFS disk sınırı nedeniyle tamamlanamadı. Yerel release build/E2E başarısı ayrı; hosted CI, staging ve production sonucu değildir.
 
 ## PR #1 sonrası — offline cevap havuzu, 2026-11-11
 

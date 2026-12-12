@@ -3,3 +3,15 @@
 Dockerfile text eol=lf
 *.Dockerfile text eol=lf
 *.sql text eol=lf
+# Dictionary generation compares bytes, including on Windows checkouts.
+/backend/src/main/resources/words/*.txt text eol=lf
+/words/*.txt text eol=lf
+/packages/web/public/words_*.txt text eol=lf
+# Frozen originals must retain exact bytes even with Windows autocrlf enabled.
+/words/*.backup -text
+/content/dictionaries/*.json text eol=lf
+# Preserve upstream notice formatting, including intentional Markdown hard breaks.
+/content/dictionaries/NOTICE.md text eol=lf whitespace=-blank-at-eol,-blank-at-eof
+/backend/src/main/resources/words/NOTICE.md text eol=lf whitespace=-blank-at-eol,-blank-at-eof
+/words/NOTICE.md text eol=lf whitespace=-blank-at-eol,-blank-at-eof
+/packages/web/public/dictionaries/NOTICE.md text eol=lf whitespace=-blank-at-eol,-blank-at-eof

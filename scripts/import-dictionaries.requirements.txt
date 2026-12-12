@@ -1,0 +1,2 @@
+# Optional, offline content-import tooling only; not an application dependency.
+wordfreq==3.1.1

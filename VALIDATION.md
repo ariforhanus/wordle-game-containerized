@@ -1,5 +1,474 @@
 # Validation of the readiness changes
 
+## Latest checkpoint — PR #4 dependency security and E2E merge blockers
+
+### Verified application revision: 1b23ac2
+
+Both final application runs **completed successfully**:
+[push 49002635591](https://github.com/ariforhanus/wordle-game-containerized/actions/runs/49002635591)
+and [PR merge-ref 49002641264](https://github.com/ariforhanus/wordle-game-containerized/actions/runs/49002641264).
+Each has **8 passed / 0 failed / 0 cancelled / 0 skipped jobs**: backend, frontend,
+preview, security, Chromium, mobile Chromium, Firefox and WebKit. Log summaries
+were read, not inferred from local results or an older revision.
+
+| Verified hosted result on 1b23ac2 | Actual outcome |
+| --- | --- |
+| Backend Maven verify | **267 passed**, zero failures/errors/skips |
+| Frontend | Dictionary checks, **27 Node dictionary tests**, **14 Python importer tests**, **147 unit tests**, **24 production/cache tests**, release TypeScript/build and **0 npm advisories** passed |
+| Browser projects | **50 passed / 3 skipped each**, **200 passed / 12 skipped total**, zero failures/flaky cases, in both push and PR runs |
+| Nginx quota gates | Enforced: **11 upstream 401 / 13 throttled 429**; functional dry-run: **24 upstream 401 / 0 throttled**, confirmed against the real backend in every project |
+| Preview | Fresh Compose startup/full application smoke and repeated startup/restart with data/secrets preserved passed |
+| Backend/JAR image scan | **0 HIGH/CRITICAL findings** |
+| Frontend image scan | **0 HIGH/CRITICAL findings** after targeted vendor package updates |
+
+The 12 browser skips are unchanged, explicit harness requirements: two refused-
+SMTP cases and one durable-outbox restart case per browser. Those special modes
+remain **unverified by these hosted runs**; normal SMTP account flows ran. No
+skipped test or historical failed/cancelled run is presented as a pass.
+Physical-device/manual editorial acceptance is not implied by automated tests.
+
+Fix commits: `95e9763` (npm advisories), `6066142` (SPA route and browser job
+isolation), `22ca9af` (glibc image fixes), `968ec13` (guarded functional quota
+fixture), `1b23ac2` (Alpine image fixes). This final record changes documentation
+only; subsequent documentation-head CI states are tracked in the existing PR
+rather than retroactively assigned to 1b23ac2.
+
+PR #3 was rechecked and is still **OPEN** at `2f0e7db`. PR #4 stays **draft**, base
+**develop**, with no merge/deployment or main/develop modification. Its remaining
+merge conditions are PR #3, careful rebase onto latest develop **after #3 merges**,
+and human/editorial content review. No failing hosted code gate remains on the
+verified application revision. Dictionary bytes and game behavior were preserved.
+
+
+Scope: `feat/en-tr-dictionary-refresh` after `3fee988`, targeting `develop` and
+remaining draft. PR #3 is **OPEN**, not merged; its head is `2f0e7db` and develop
+is `048c2e6`. The dependency is retained. No rebase or modification of either
+protected base branch is appropriate while #3 remains open.
+
+### Minimal dependency changes
+
+- Direct `i18next` **24.2.3 → 26.3.4**, pinned to the first patched release for
+  [GHSA-6jcc-5g8w-32mx](https://github.com/advisories/GHSA-6jcc-5g8w-32mx).
+  The advisory affects all versions below 26.3.4; no patched 24.x release exists.
+  `react-i18next@15.7.4` already accepts `i18next >=23.4.0`, and 26.3.4 supports
+  the existing TypeScript 5.7. No React binding or other package upgrade is needed.
+- Transitive `jsdom@26.1.0 → ws` **8.22.2 → 8.23.0**, the first patched release
+  for [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr),
+  already within jsdom's `^8.18.0` range. Only its resolved lockfile entry changes;
+  no new direct dependency, override or advisory suppression is introduced.
+- Clean `npm ci` and a full `npm audit` include development dependencies and report
+  **0 vulnerabilities**. No `npm audit fix --force` was used.
+
+### Hosted E2E cancellation: observed evidence and narrow correction
+
+[Previous PR run 48884050412](https://github.com/ariforhanus/wordle-game-containerized/actions/runs/48884050412)
+completed backend/preview successfully, failed frontend at the audit, skipped
+security because frontend failed, and **cancelled** E2E. The E2E check annotation
+explicitly says **The job has exceeded the maximum execution time of 15m0s**.
+The test step ran 21:58:00–22:11:37 UTC after setup, with **212 tests using one
+worker** across all four browsers. Buffered dot output contains failures/retries;
+this was not a passing suite or merely a superseded concurrency run. Its
+`failure()`-only artifact step was skipped on cancellation, so there is no final
+failure report from that run. Provider job-log retrieval was used after direct
+CLI log redirects were forbidden; the real logs and check annotations were read.
+
+A local Chromium investigation reproduced the first failure: `/themes` collides
+with the static `themes/` directory. `try_files $uri $uri/ /index.html` returned
+301 with `Location: http://localhost:8080/themes/` behind published port 18080;
+following that URL failed, and `/themes/` itself returned 403. Removing only the
+`$uri/` directory candidate in production and preview Nginx keeps file serving
+and SPA fallback, with no directory redirect. The existing Nginx browser test
+now asserts 200/no redirects for `/themes` and `/themes/`, and valid JSON for
+`/themes/marvel.json`. All existing security headers and rate limits remain.
+The four account/profile/theme accessibility cases passed in the follow-up
+investigation; that broad investigative run was deliberately interrupted before
+completion and is **not** recorded as a full-suite pass.
+
+CI now runs each existing browser project in its own isolated job (53 tests per
+project, **212 total**, no removed tests). All four projects, existing one-worker
+semantics/retry policy and per-job 15-minute timeout remain. `fail-fast: false`
+keeps one browser failure from cancelling another; line reporting identifies
+failures as they happen. Failure/cancellation artifacts have distinct browser
+names and are eligible for upload on either outcome. This addresses workload
+and missing diagnostics without increasing timeouts or bypassing security checks.
+
+### Follow-up after the first new hosted runs
+
+Both [PR run 49000911356](https://github.com/ariforhanus/wordle-game-containerized/actions/runs/49000911356)
+and [push run 49000906987](https://github.com/ariforhanus/wordle-game-containerized/actions/runs/49000906987)
+on **6066142** actually completed: frontend, backend and preview **PASSED**;
+all four E2E jobs and security **FAILED**. These were no longer cancelled jobs.
+The PR backend log confirms **267 tests passed**, zero failures/errors/skips;
+frontend again confirms 147 unit + 24 production tests and zero npm advisories.
+The route regression passed, but full E2E runs hit a second fixture problem:
+real login requests expected 200 and received **429**. All cases share one IP,
+so production Nginx's login/register quota caused unrelated registration/login
+failures even though backend rate limiting was already disabled in this isolated
+functional harness. The line reporter exposes this cause rather than hiding it
+behind the old timeout. The partial/flaky runs are not recorded as green.
+
+- Keep production/preview request limits unchanged. Only `tests/e2e/Dockerfile`
+  copies `tests/e2e/rate-limits.conf` to enable Nginx `limit_req_dry_run` for its
+  isolated functional suite. No application image or production runtime option
+  consumes that fixture. The Dockerfile-specific allowlist admits only this new
+  test config. Existing backend rate-limit integration tests and UI 429 recovery
+  cases remain enabled in their own test modes.
+- Add an independent real Nginx quota gate **before** browser tests: mount dry-run
+  **off**, send 24 valid-shaped invalid logins, and require both upstream 401 and
+  enforced 429 responses. Then require all 24 invalid logins to return 401 in the
+  functional dry-run fixture. The suite therefore cannot pass merely by disabling
+  or breaking production request-limit enforcement. Both probes passed locally
+  with real Nginx and a minimal 401 upstream; fresh hosted CI runs these probes
+  against the actual Spring Boot backend. Functional checks do not claim to test
+  production quota behavior by themselves.
+- Trivy found **CVE-2026-136270**, HIGH, in `libc-bin`, `libc6` and `locales` from
+  the Jammy JRE image: installed **2.35-0ubuntu3.18**, fixed **2.35-0ubuntu3.19**.
+  The application JAR had zero findings. Explicitly request only these existing
+  glibc packages alongside curl in the existing apt install step, preserving the
+  base distribution, Java major, runtime user and security options. No broad apt
+  upgrade or CVE suppression is added. A local run of the exact package operation
+  installed **2.35-0ubuntu3.19** for all three and successfully launched Java 21.
+  Final rebuilt-image Trivy results remain a separate hosted gate; the first
+  failed scan is not silently reassigned to the corrected image.
+
+### Frontend image gate exposed after the backend scan was fixed
+
+On **968ec13**, [PR run 49001942989](https://github.com/ariforhanus/wordle-game-containerized/actions/runs/49001942989)
+and [push run 49001938970](https://github.com/ariforhanus/wordle-game-containerized/actions/runs/49001938970)
+completed with **seven passed jobs and one failed job** in each run: frontend,
+backend, preview and all four E2E projects passed. No job was cancelled/skipped.
+Each browser log reports **50 passed / 3 skipped / 0 failed / 0 flaky**: **200
+passed and 12 skipped** total. The unchanged skips require the separate refused-
+SMTP or durable-outbox restart harness; they are not dictionary, quota or normal
+mail-flow exclusions. The real upstream Nginx quota probes passed in all four
+jobs (11 upstream 401 + 13 enforced 429; dry-run 24 upstream 401 + zero 429).
+
+The remaining security job first proved the corrected backend image/JAR had
+**zero HIGH/CRITICAL findings**, then reached the previously unexecuted frontend
+scan. Its Alpine 3.24.2 base carried **27 findings (26 HIGH, 1 CRITICAL)** in
+14 installed packages. The critical finding was Brotli CVE-2026-111497; remaining
+findings affected BusyBox, curl, OpenSSL, Expat, libxml2, libxslt, musl and zlib.
+All had vendor fixes. Request only these reported packages with `apk upgrade
+--no-cache` in the frontend runtime and matching E2E runtime; no distribution or
+Nginx version change, broad upgrade, scanner threshold change or ignore rule.
+Build-time root is returned to **USER 101**, exactly matching the base image.
+
+The real local package probe upgraded exactly the 14 requested packages and
+`nginx -t` passed. Observed versions include Brotli **1.2.1-r0**, BusyBox
+**1.37.0-r32**, curl/libcurl **8.23.0-r0**, OpenSSL **3.5.10-r0**, Expat
+**2.11.0-r0**, libxml2 **2.13.9-r5**, libxslt **1.1.43-r4**, musl **1.2.6-r3**
+and zlib **1.4-r0**. The first probe hit this Cloud runner's intercepted-TLS
+certificate boundary; retry used a read-only mount of the supplied combined CA
+bundle, with TLS verification enabled. No repository CA/TLS workaround was added.
+The final image scans and browser checks for this last package-only correction
+are verified after push and recorded in PR #4; the earlier seven green jobs do
+not pre-claim their outcome.
+
+### Actual local results for the dependency/route changes
+
+| Command/check | Result |
+| --- | --- |
+| `npm ci` followed by full `npm audit` / `npm audit --json` | **Passed; 0 vulnerabilities**, all severities including dev dependencies |
+| `npm ls ws i18next --all` | One `ws@8.23.0` via jsdom; one deduplicated `i18next@26.3.4` shared with react-i18next |
+| `npm run dictionaries:check` | Passed, all generated outputs match canonical files |
+| `npm run dictionaries:test` | **27 passed**, 0 skipped/failed |
+| `python3 -m unittest discover -s tests/dictionaries -p 'test_*.py' -v` | **14 passed** |
+| `npm run test:coverage -w @wordle/web` | **147 passed**, lines 76.70%, branches 72.24% |
+| `node_modules/.bin/tsc -b packages/web/tsconfig.json --pretty false` | Passed |
+| Strict no-emit TypeScript check of game/practice E2E files | Passed using a temporary config under `work/` |
+| `npm run test:production -w @wordle/web` | Release TypeScript/Vite build and **24 production/cache tests passed** |
+| Selected desktop/mobile Chromium command below | **24 passed**, 0 skipped/failed, including **4 KÖPEK/EKMEK cases** and the new Nginx assertions |
+| Git comparison with `3fee988` | All dictionary/canonical/public/source/report/backup bytes and gameplay code unchanged |
+| Workflow YAML / four-project matrix / `git diff --check` | Passed |
+
+```sh
+E2E_BASE_URL=http://localhost:18080 E2E_PRODUCTION=true \
+CHROMIUM_PATH=/usr/bin/chromium \
+E2E_ADMIN_USERNAME=e2e_fixture_admin \
+E2E_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" \
+npm run e2e -w @wordle/web -- game.spec.ts practice-review.spec.ts \
+  --grep 'production offline practice|production Nginx|unavailable API uses only curated|late English practice|same-answer Play Again|hard mode rejects|daily visits, reloads' \
+  --project=chromium --project=mobile-chromium --reporter=line \
+  --trace off --max-failures=1
+```
+
+The selected tests use newly built release assets, actual Nginx with the corrected
+configuration, fresh isolated PostgreSQL 17.4 and the existing Java 21 backend
+artifact from successful CI on **3fee988** (artifact 16573574069). Backend code is
+unchanged; all four packaged dictionaries were compared byte-for-byte with this
+checkout. This is not a new local Maven/backend-suite or full Docker-build pass.
+The local fixture disables mail delivery; no SMTP, Firefox/WebKit, physical-device,
+manual accessibility or production acceptance is claimed by this selection.
+
+This committed checkpoint records local results before the new hosted runs finish.
+**Fresh hosted pass/fail/cancelled/skipped/in-progress results are checked after
+push and recorded in the existing [PR #4 description](https://github.com/ariforhanus/wordle-game-containerized/pull/4).**
+Historical CI results above are not assigned to the new commit. Remaining merge
+conditions include the still-open PR #3 dependency, subsequent rebase onto latest
+develop after it merges, editorial review, and any failing/unverified hosted gate.
+No merge or deployment was performed; main/develop and word pools are untouched.
+
+
+## Latest checkpoint — ordinary primary senses survive restricted secondary senses
+
+Scope: the existing draft PR #4, after `fd314af`; PR #3 is still an open
+dependency. This fixes the demonstrated source-filter bug without changing
+runtime game rules, daily rotation, saved puzzles, migrations or source snapshots.
+
+KÖPEK's source has an ordinary animal sense and an offensive insult sense.
+EKMEK has ordinary food/verb senses plus dialectal/slang senses. Their pinned Zipf
+scores are 4.98 / 4.81, both above 3.5. The former importer marked a whole head
+unsafe if any sense was restricted. The same diagnostic confirmed YEMEK, HAYAT,
+SICAK, AFTER and BLACK were affected. Rejection is now per sense: at least one
+independently suitable primary sense must qualify, across entries and regardless
+of source ordering. Restricted-only or form-only senses still cannot qualify.
+Explicit exclusions, frequency/SCOWL thresholds and normalization remain enforced.
+
+Policy version 3 preserves the prior exclusions and explicitly keeps IDIOT,
+HORNY, PRICK and KAHPE out of answers after inspecting their source senses; these
+heads were already absent. See `content/dictionaries/QUALITY_REVIEW.md` for the
+editorial reasons and limits. This is a shared EN/TR correction, not a two-word
+allowlist or complete linguistic approval.
+
+| Language | Previous answers → current | Accepted guesses |
+| --- | ---: | ---: |
+| EN | 1,210 → **1,266** (+56, no removals) | **9,088**, byte-identical to `fd314af` |
+| TR | 1,699 → **1,823** (+124, no removals) | **11,130**, byte-identical to `fd314af` |
+
+The four source/output copies, report hashes and original TXT backups are checked
+directly. `unsafe_tagged_answer_candidates` now counts remaining restricted-head
+vetoes without any independently qualifying primary sense, rather than every
+head with a restricted secondary sense. Source manifests, attribution and backups
+are unchanged.
+
+| Actual command/check | Result |
+| --- | --- |
+| New mixed-sense regression against the published `fd314af` importer | Expected failure reproduced for KÖPEK/EKMEK/BLACK; the test fails on the old word-wide veto |
+| `python -m unittest discover -s tests/dictionaries -p 'test_*.py' -v` | **14 passed**; mixed senses, cross-entry order, raw/structured labels, gloss markers and restricted/form-only non-rescue included |
+| `npm run dictionaries:check` / `npm run dictionaries:test` | Passed / **27 passed**; shipped KÖPEK/EKMEK/YEMEK/HAYAT/SICAK/AFTER/BLACK and every explicit exclusion checked |
+| `npm run test:coverage -w @wordle/web` | **147 passed**, 27 files; lines **76.70%**, branches **72.24%** |
+| `npm run test:production -w @wordle/web` | Application TypeScript/release build and **24 production/cache tests passed** |
+| `node_modules/.bin/tsc --project /workspace/scratch/content-types.json --noEmit` | Passed, including the two new offline browser scenarios |
+| Real PostgreSQL Java 21 Maven verify command from the prior checkpoint below | **267 passed**, zero failures/errors/skips; executable JAR built from the new answer files |
+| Cached-source repeat import | Four files and complete report reproduced byte-for-byte; no guess changes, no answer removals relative to `fd314af`; original backup hashes unchanged |
+| JAR/artifact inspection | All four dictionaries and attribution equal canonical bytes; no backups in release resources/JAR/frontend assets |
+| Fresh isolated DB / real Nginx API probes | All **9 Flyway migrations** applied; EN/TR responses belong to their canonical answer pools |
+| Chromium command below | **24 passed**, zero skips/failures: desktop/mobile, including **4 new** KÖPEK/EKMEK cases |
+| `git diff --check` | Passed |
+
+```sh
+/workspace/scratch/dictionary-venv/bin/python scripts/import_dictionaries.py \
+  --cache-dir /workspace/scratch/dictionary-sources \
+  --output-dir /workspace/scratch/dictionary-sense-final --apply
+
+E2E_BASE_URL=http://localhost:18080 E2E_PRODUCTION=true \
+CHROMIUM_PATH=/usr/bin/chromium \
+E2E_ADMIN_USERNAME=e2e_fixture_admin \
+E2E_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" \
+npm run e2e -w @wordle/web -- game.spec.ts practice-review.spec.ts \
+  --grep 'production offline practice|production Nginx|unavailable API uses only curated|late English practice|same-answer Play Again|hard mode rejects|daily visits, reloads' \
+  --project=chromium --project=mobile-chromium --trace off --max-failures=1
+```
+
+Browser tests use the newly packaged app, fresh isolated `wordle_sense_review`
+database and stable release assets through actual Nginx. For each new Turkish
+case the test reads the real answer artifact, controls only the random draw,
+warms the real worker cache, disables networking, reloads and wins on the first
+guess with KÖPEK or EKMEK. No dictionary/API response is mocked in these offline
+cases. Separate API-failure/race fixtures remain identified as such. These are
+automated desktop/mobile-emulation Chromium checks, not manual or physical-device
+acceptance. Only disposable local fixture credentials were used, not production
+credentials. They are omitted from the command example.
+
+The first browser attempt stopped at registration because the retained disposable
+Nginx fixture still pointed to the host address from the previous environment
+session. The backend was healthy directly. Recreating only that owned fixture
+with the current host address restored real API access; the complete selection
+was then rerun on the same application build. That setup failure is not counted
+as an application pass or hidden by a repository configuration change.
+
+Remaining: full native-speaker editorial review (including newly restored heads),
+source-cache retention, #3 dependency/rebase/review and full Docker-image
+acceptance. No hosted CI, fresh upstream download, Firefox/WebKit, assistive
+technology, staging or production pass is claimed. No merge or deployment.
+
+## Prior checkpoint — EN/TR content quality follow-up and frozen TXT backups
+
+Scope: `feat/en-tr-dictionary-refresh`, based on PR #3 head `2f0e7db` because
+that pipeline PR was still open when this work began. Content review depends on
+PR #3; no main/develop update, automatic merge or deployment is performed.
+This is an intentional vocabulary update, not a promise to retain every former
+accepted guess. Existing daily selection/scoring/authentication and saved puzzle
+handling remain unchanged; the importer does not access the database.
+
+The original four root files were renamed to `words/words_*.txt.backup` before
+replacement. Their bytes match the original backend/frontend copies and are
+verified against original SHA-256 hashes. Backups are never overwritten; the
+original fourteen-entry duplicate baseline is preserved separately. New lists
+are unique, so the active baseline intentionally becomes `{}`. Backups remain
+outside backend/public release resources; Git attributes also preserve their
+bytes under Windows autocrlf.
+
+| Language | Original answers → new | Original unique guesses → new |
+| --- | ---: | ---: |
+| EN | 2,315 → **1,210** | 14,855 → **9,088** |
+| TR | 4,583 → **1,699** | 4,755 → **11,130** |
+
+Actual inputs are ESDB/SCOWL revision `7e99edab8e32f9f9ea2b15f249ca8d4d67237410`,
+Kaikki raw Simple English/Turkish-edition Wiktionary exports and optional batch
+`wordfreq==3.1.1` commonness selection. Source hashes/sizes/URLs, policy, attribution
+and exact added/removed/output counts are committed under `content/dictionaries/`.
+See its README for licensing scope, upstream notices and reproduction. No raw
+dumps or Python runtime dependency are added to the application. The attribution
+notice accompanies backend/root/public data and is precached for offline access.
+
+The importer applies NFC/locale-aware five-letter filtering, metadata exclusions,
+explicit answer exclusions and minimum Zipf 3.5 for answers; English answers also
+require SCOWL head size <=60. Guesses remain broader. Automated source/commonness
+filtering is not a complete human linguistic/content review. The English guess
+pool is deliberately narrower. Old saved answers remain accepted by the existing
+server exception even after removal from current vocabulary.
+
+| Actual command/check | Result |
+| --- | --- |
+| `python3 -m unittest discover -s tests/dictionaries -p 'test_*.py' -v` | **12 passed**; normalization/casing, source parsing/hash refusal, pool selection, backup preflight/repeat application, change report and staging safety |
+| `npm run dictionaries:check` | Passed: all eight generated outputs equal canonical new sources, all answers belong to guesses, no active duplicates |
+| `npm run dictionaries:test` | **26 passed**; current output/report hashes, all four original backups and real Windows-autocrlf preservation included |
+| `npm run test:coverage -w @wordle/web` | **147 passed**, 27 files; V8 lines **76.70%**, branches **72.24%** |
+| `npm run test:production -w @wordle/web` | Application TypeScript/release build and **24 production/cache tests passed**, including offline attribution precaching and dictionary artifact equivalence |
+| `node_modules/.bin/tsc --project /workspace/scratch/content-types.json --noEmit` | Passed; strict extra check of changed production/E2E TypeScript files |
+| Java 21 real-PostgreSQL Maven command below | **267 passed**, zero failures/errors/skips, executable JAR built; runtime test logs load 1,210 EN / 1,699 TR answers |
+| JAR/archive inspection | All four dictionaries and attribution equal canonical source bytes; no `.backup` files in the JAR |
+| Repeat import from verified local source cache | All four active files and the full report reproduced byte-for-byte; original backup hashes unchanged |
+| Initial-import HTTPS download (`--fetch`, separate empty cache/output directories) | Previously passed on `8f717ca`: all three downloaded source hashes matched and the then-current outputs/report reproduced exactly. Not repeated for this follow-up; the same pinned cached inputs were verified and reproduced with the corrected importer |
+| Chromium command below | **20 passed**, zero skips/failures: desktop/mobile, actual offline EN/TR, offline attribution, nearby daily/practice/language/Hard Mode/API-cache rules |
+| Real EN/TR API probes through Nginx | Returned answers belong to the new canonical language pools |
+| `git diff --check` | Passed; the four upstream notice copies explicitly retain their original Markdown whitespace via narrowly scoped attributes |
+
+```sh
+/workspace/scratch/dictionary-venv/bin/python scripts/import_dictionaries.py \
+  --cache-dir /workspace/scratch/dictionary-sources \
+  --output-dir /workspace/scratch/dictionary-quality-reviewed --apply
+
+JAVA_HOME=/workspace/tools/jdk21 \
+MAVEN_OPTS=-Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts \
+TEST_DATABASE_URL=jdbc:postgresql://127.0.0.1:55432/wordle_test \
+/workspace/tools/apache-maven-3.9.11/bin/mvn -B \
+  -s /workspace/scratch/maven-settings.xml \
+  -Dmaven.repo.local=/workspace/scratch/m2 -f backend/pom.xml verify
+
+E2E_BASE_URL=http://localhost:18080 E2E_PRODUCTION=true \
+CHROMIUM_PATH=/usr/bin/chromium \
+E2E_ADMIN_USERNAME=e2e_fixture_admin \
+E2E_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" \
+npm run e2e -w @wordle/web -- game.spec.ts practice-review.spec.ts \
+  --grep 'production offline practice|production Nginx|unavailable API uses only curated|late English practice|same-answer Play Again|hard mode rejects|daily visits, reloads' \
+  --project=chromium --project=mobile-chromium --trace off --max-failures=1
+```
+
+`E2E_ADMIN_PASSWORD` was set locally to an isolated test-fixture credential; the
+credential is omitted from the copyable command above. No production credential
+was used or introduced.
+
+Browser checks used a fresh isolated `wordle_quality_review` database, the newly
+packaged backend and stable release assets through production-config Nginx.
+Network-offline cases use real cached files; deliberate API failure/race fixtures
+intercept responses separately. These are automated browser tests, not human or
+physical-device verification. Initial importer development exposed a missing
+staged notice before application and a fixture-only mocked source map error;
+both were corrected without losing originals. Staging paths are now explicitly
+forbidden inside active/public/resource/metadata directories so `--output-dir`
+cannot bypass backups. Python regression tests run in CI without installing
+wordfreq because import-time test dependencies are standard-library only.
+
+The bounded follow-up review and its exact methodology/limits are in
+`content/dictionaries/QUALITY_REVIEW.md`. Relative to initial content commit
+`8f717ca`, ESDB field parsing restores 398 guesses and 38 eligible answer heads;
+TR category filtering removes 82 form-only answers and 13 additional documented
+editorial deferrals. All TR guesses remain accepted. Whole-page obsolete tags
+alone are deliberately insufficient: the pinned source also marks İPTAL, TAKAS,
+MEZUN and SADIK obsolete despite current senses. Regression tests retain those
+words and exclude the reviewed forms only from the answer pool. The source
+manifest/attribution and immutable backups are unchanged.
+
+Remaining: full native-speaker editorial review of generated vocabulary, retention of source caches
+for mutable Kaikki URLs, PR #3 dependency/rebase and its separate full Docker-image
+acceptance. No hosted CI, full Docker image, Firefox/WebKit, real provider,
+staging or production pass is claimed for this content change.
+
+## Latest checkpoint — deterministic dictionary pipeline and cache versioning
+
+Scope: `feat/dictionary-pipeline` from `develop@048c2e6`, after confirming PR #2
+is merged. Canonical dictionaries are the four existing backend resource files;
+the root compatibility copies and all four frontend public dictionaries are
+generated byte-for-byte. Maven continues packaging canonical resources directly
+without a new tool/plugin dependency. Web dev/build/test workflows check drift
+without silently repairing it; CI runs the same local commands. Frontend Docker
+inputs include the sources, script/baseline and generated compatibility files.
+See `docs/DICTIONARIES.md` for the workflow and validation rules.
+
+No dictionary bytes, ordering, encoding, answer/guess sets, application gameplay,
+daily selection, saved puzzles, schemas, languages or licensing claims changed.
+The fourteen Turkish guess duplicates remain exactly as before and are printed
+against an explicit count baseline; additions/removals require a reviewed change.
+Validation rejects non-NFC/invalid UTF-8/BOM/CRLF/blank or malformed content rather
+than normalizing stored bytes. Locale-aware normalized keys check duplicates and
+answer membership, including dotted/dotless Turkish I.
+
+The release cache hash now includes framed names/bytes of emitted assets and all
+explicitly precached public files, including EN/TR answer/guess dictionaries and
+existing theme dictionaries. It excludes timestamps, absolute build paths and
+source maps. Existing scoped cache cleanup and API/private-data exclusion remain.
+
+| Actual local command/check | Result |
+| --- | --- |
+| `npm ci --cache /workspace/scratch/npm-cache` | Passed on fresh checkout; no lockfile/dependency changes |
+| `npm run dictionaries:check` | Passed; all eight generated outputs match canonical inputs |
+| `npm run dictionaries:generate` twice | Both reported **0 changed files**; original dictionary blobs remain identical to develop |
+| `npm run dictionaries:test` | **25 passed**: byte-preserving/idempotent generation, source/output drift, check-only no writes, malformed/missing/empty files, language/Unicode rules, membership, explicit duplicate baseline and a real Git Windows-autocrlf checkout |
+| `npm run test:coverage -w @wordle/web` | **147 passed**, 27 files; V8 lines **76.70%**, branches **72.24%** |
+| `npm run test:production -w @wordle/web` | TypeScript `tsc -b`, release build and **24 production tests passed**, including all four artifact comparisons, dictionary-only cache versions, deterministic inputs, repeated reads and offline cache replacement |
+| `node_modules/.bin/tsc --project /workspace/scratch/pr3-types.json --noEmit` | Passed; task-local strict configuration includes both production test files and vite-env, extends the web config, clears test exclusions and resolves repository Node types |
+| Maven command below | **267 passed**, zero failures/errors/skips; real isolated PostgreSQL 17.4, executable JAR and coverage build passed |
+| Packaged JAR byte comparisons | All four `BOOT-INF/classes/words/` files exactly match canonical sources |
+| Chromium command below | **20 passed**, zero skips/failures, desktop and mobile configurations through actual production-config Nginx |
+| `git diff --check`; comparison with develop for all twelve dictionary files | Passed; no dictionary content changes |
+| Full frontend Docker image | **NOT VERIFIED**: ordinary build failed during session npm setup; a temporary Dockerfile using a mounted session CA passed npm install, then the environment's VFS storage exhausted disk during COPY before app build. No repository TLS bypass or image-build workaround was added. Host release build and Nginx browser checks passed separately. |
+
+```sh
+JAVA_HOME=/workspace/tools/jdk21 \
+MAVEN_OPTS=-Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts \
+TEST_DATABASE_URL=jdbc:postgresql://127.0.0.1:55432/wordle_test \
+/workspace/tools/apache-maven-3.9.11/bin/mvn -B -U \
+  -s /workspace/scratch/maven-settings.xml \
+  -Dmaven.repo.local=/workspace/scratch/m2 -f backend/pom.xml verify
+
+E2E_BASE_URL=http://localhost:18080 E2E_PRODUCTION=true \
+CHROMIUM_PATH=/usr/bin/chromium \
+E2E_ADMIN_USERNAME=e2e_fixture_admin \
+E2E_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" \
+npm run e2e -w @wordle/web -- game.spec.ts practice-review.spec.ts \
+  --grep 'production offline practice|production Nginx|unavailable API uses only curated|late English practice|same-answer Play Again|hard mode rejects|daily visits, reloads' \
+  --project=chromium --project=mobile-chromium --trace off --max-failures=1
+```
+
+The Maven settings contain only this session's proxy configuration. Initial setup
+attempts needed a writable npm cache, a full JDK (the base image had only a JRE),
+and the session proxy/CA trust. No dependency versions or TLS verification were
+relaxed. Initial browser attempts ran before the bind-mounted Nginx fixture's
+file permissions/backend route were ready; the final run used stable release
+assets after health/API probes passed. Earlier failed attempts are not passes.
+
+The new cache-version tests invoke the actual Vite plugin with fixed application
+bytes and temporary dictionary-only edits; repository content is untouched. The
+worker lifecycle regression replaces a prior cache and reads updated dictionary
+bytes while network access throws, retaining an unrelated cache and excluding
+API data. Real browser cases separately go offline after precaching, reload, and
+win using actual EN/TR answer files. API-failure/race cases deliberately intercept
+responses with workers blocked. Cache upgrade is covered by build/VM regression,
+not a live deployment/browser rollout. No physical-device/manual, Firefox/WebKit,
+hosted CI, staging or production verification is claimed. No merge or deployment.
+
 ## Latest checkpoint — curated offline practice answers, 2026-11-11
 
 Post-merge scope: `fix/offline-curated-answers` starts from `develop@7d70f57`
