@@ -54,6 +54,45 @@ failures as they happen. Failure/cancellation artifacts have distinct browser
 names and are eligible for upload on either outcome. This addresses workload
 and missing diagnostics without increasing timeouts or bypassing security checks.
 
+### Follow-up after the first new hosted runs
+
+Both [PR run 49000911356](https://github.com/ariforhanus/wordle-game-containerized/actions/runs/49000911356)
+and [push run 49000906987](https://github.com/ariforhanus/wordle-game-containerized/actions/runs/49000906987)
+on **6066142** actually completed: frontend, backend and preview **PASSED**;
+all four E2E jobs and security **FAILED**. These were no longer cancelled jobs.
+The PR backend log confirms **267 tests passed**, zero failures/errors/skips;
+frontend again confirms 147 unit + 24 production tests and zero npm advisories.
+The route regression passed, but full E2E runs hit a second fixture problem:
+real login requests expected 200 and received **429**. All cases share one IP,
+so production Nginx's login/register quota caused unrelated registration/login
+failures even though backend rate limiting was already disabled in this isolated
+functional harness. The line reporter exposes this cause rather than hiding it
+behind the old timeout. The partial/flaky runs are not recorded as green.
+
+- Keep production/preview request limits unchanged. Only `tests/e2e/Dockerfile`
+  copies `tests/e2e/rate-limits.conf` to enable Nginx `limit_req_dry_run` for its
+  isolated functional suite. No application image or production runtime option
+  consumes that fixture. The Dockerfile-specific allowlist admits only this new
+  test config. Existing backend rate-limit integration tests and UI 429 recovery
+  cases remain enabled in their own test modes.
+- Add an independent real Nginx quota gate **before** browser tests: mount dry-run
+  **off**, send 24 valid-shaped invalid logins, and require both upstream 401 and
+  enforced 429 responses. Then require all 24 invalid logins to return 401 in the
+  functional dry-run fixture. The suite therefore cannot pass merely by disabling
+  or breaking production request-limit enforcement. Both probes passed locally
+  with real Nginx and a minimal 401 upstream; fresh hosted CI runs these probes
+  against the actual Spring Boot backend. Functional checks do not claim to test
+  production quota behavior by themselves.
+- Trivy found **CVE-2026-136270**, HIGH, in `libc-bin`, `libc6` and `locales` from
+  the Jammy JRE image: installed **2.35-0ubuntu3.18**, fixed **2.35-0ubuntu3.19**.
+  The application JAR had zero findings. Explicitly request only these existing
+  glibc packages alongside curl in the existing apt install step, preserving the
+  base distribution, Java major, runtime user and security options. No broad apt
+  upgrade or CVE suppression is added. A local run of the exact package operation
+  installed **2.35-0ubuntu3.19** for all three and successfully launched Java 21.
+  Final rebuilt-image Trivy results remain a separate hosted gate; the first
+  failed scan is not silently reassigned to the corrected image.
+
 ### Actual local results for the dependency/route changes
 
 | Command/check | Result |

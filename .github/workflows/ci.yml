@@ -131,9 +131,22 @@ jobs:
         run: |
           npm run build
           docker build -f tests/e2e/Dockerfile -t wordle-e2e:ci .
+          # Prove real production quotas still enforce 429, independently of the
+          # functional suite's shared-client dry-run fixture.
+          printf 'limit_req_dry_run off;\n' > /tmp/wordle-e2e-enforced.conf
+          docker run -d --name wordle-e2e-rate-check --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --add-host backend:host-gateway -v /tmp/wordle-e2e-enforced.conf:/etc/nginx/conf.d/10-e2e-rate-limits.conf:ro -p 127.0.0.1:18081:8080 wordle-e2e:ci
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:18081/healthz; then break; fi
+            sleep 1
+          done
+          node tests/e2e/check-nginx-rate-limits.mjs http://localhost:18081 enforced
+          docker rm -f wordle-e2e-rate-check
           docker run -d --name wordle-e2e --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --add-host backend:host-gateway -p 127.0.0.1:18080:8080 wordle-e2e:ci
           for attempt in $(seq 1 30); do
-            if curl -fsS http://localhost:18080/healthz; then exit 0; fi
+            if curl -fsS http://localhost:18080/healthz; then
+              node tests/e2e/check-nginx-rate-limits.mjs http://localhost:18080 dry-run
+              exit 0
+            fi
             sleep 1
           done
           docker logs wordle-e2e
@@ -141,7 +154,7 @@ jobs:
       - run: npm run e2e -w @wordle/web -- --project=${{ matrix.project }} --reporter=line
       - name: Clean up browser server
         if: always()
-        run: docker rm -f wordle-e2e || true
+        run: docker rm -f wordle-e2e wordle-e2e-rate-check || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure() || cancelled()
         with: {name: "browser-failures-${{ matrix.project }}", path: packages/web/test-results, retention-days: 3}

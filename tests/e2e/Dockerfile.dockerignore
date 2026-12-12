@@ -5,3 +5,6 @@
 !packages/web/dist/**
 !packages/web/nginx.conf
 !packages/web/security-headers.conf
+!tests/
+!tests/e2e/
+!tests/e2e/rate-limits.conf
