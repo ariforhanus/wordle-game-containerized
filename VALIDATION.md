@@ -93,6 +93,39 @@ behind the old timeout. The partial/flaky runs are not recorded as green.
   Final rebuilt-image Trivy results remain a separate hosted gate; the first
   failed scan is not silently reassigned to the corrected image.
 
+### Frontend image gate exposed after the backend scan was fixed
+
+On **968ec13**, [PR run 49001942989](https://github.com/ariforhanus/wordle-game-containerized/actions/runs/49001942989)
+and [push run 49001938970](https://github.com/ariforhanus/wordle-game-containerized/actions/runs/49001938970)
+completed with **seven passed jobs and one failed job** in each run: frontend,
+backend, preview and all four E2E projects passed. No job was cancelled/skipped.
+Each browser log reports **50 passed / 3 skipped / 0 failed / 0 flaky**: **200
+passed and 12 skipped** total. The unchanged skips require the separate refused-
+SMTP or durable-outbox restart harness; they are not dictionary, quota or normal
+mail-flow exclusions. The real upstream Nginx quota probes passed in all four
+jobs (11 upstream 401 + 13 enforced 429; dry-run 24 upstream 401 + zero 429).
+
+The remaining security job first proved the corrected backend image/JAR had
+**zero HIGH/CRITICAL findings**, then reached the previously unexecuted frontend
+scan. Its Alpine 3.24.2 base carried **27 findings (26 HIGH, 1 CRITICAL)** in
+14 installed packages. The critical finding was Brotli CVE-2026-111497; remaining
+findings affected BusyBox, curl, OpenSSL, Expat, libxml2, libxslt, musl and zlib.
+All had vendor fixes. Request only these reported packages with `apk upgrade
+--no-cache` in the frontend runtime and matching E2E runtime; no distribution or
+Nginx version change, broad upgrade, scanner threshold change or ignore rule.
+Build-time root is returned to **USER 101**, exactly matching the base image.
+
+The real local package probe upgraded exactly the 14 requested packages and
+`nginx -t` passed. Observed versions include Brotli **1.2.1-r0**, BusyBox
+**1.37.0-r32**, curl/libcurl **8.23.0-r0**, OpenSSL **3.5.10-r0**, Expat
+**2.11.0-r0**, libxml2 **2.13.9-r5**, libxslt **1.1.43-r4**, musl **1.2.6-r3**
+and zlib **1.4-r0**. The first probe hit this Cloud runner's intercepted-TLS
+certificate boundary; retry used a read-only mount of the supplied combined CA
+bundle, with TLS verification enabled. No repository CA/TLS workaround was added.
+The final image scans and browser checks for this last package-only correction
+are verified after push and recorded in PR #4; the earlier seven green jobs do
+not pre-claim their outcome.
+
 ### Actual local results for the dependency/route changes
 
 | Command/check | Result |

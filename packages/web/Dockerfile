@@ -26,6 +26,13 @@ RUN npm run build -w @wordle/web
 # ── Stage 2: Serve ──
 FROM nginxinc/nginx-unprivileged:alpine
 
+# Apply vendor fixes only to runtime packages reported by the image security gate.
+USER root
+RUN apk upgrade --no-cache \
+    brotli-libs busybox busybox-binsh curl libcrypto3 libcurl libexpat \
+    libssl3 libxml2 libxslt musl musl-utils ssl_client zlib
+USER 101
+
 # Copy built assets
 COPY --from=build --chown=101:101 /app/packages/web/dist /usr/share/nginx/html
 
