@@ -6,7 +6,8 @@ COPY src ./src
 RUN mvn -B package -DskipTests
 
 FROM eclipse-temurin:21-jre-jammy
-RUN apt-get update && apt-get install -y --no-install-recommends curl \
+# Refresh the installed glibc packages for CVE-2026-136270 while the JRE base lags.
+RUN apt-get update && apt-get install -y --no-install-recommends curl libc-bin libc6 locales \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 wordle && useradd --uid 10001 --gid wordle --no-create-home wordle
 WORKDIR /app
