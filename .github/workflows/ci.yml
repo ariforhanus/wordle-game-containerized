@@ -63,8 +63,17 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with: {name: frontend-coverage, path: packages/web/coverage, retention-days: 7}
   e2e:
+    name: e2e (${{ matrix.project }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {project: chromium, browser: chromium}
+          - {project: mobile-chromium, browser: chromium}
+          - {project: firefox, browser: firefox}
+          - {project: webkit, browser: webkit}
     services:
       postgres:
         image: postgres:17.4
@@ -102,7 +111,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: {node-version: '22', cache: npm}
       - run: npm ci
-      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
         working-directory: packages/web
       - run: mvn -B package -DskipTests
         working-directory: backend
@@ -129,13 +138,13 @@ jobs:
           done
           docker logs wordle-e2e
           exit 1
-      - run: npm run e2e -w @wordle/web
+      - run: npm run e2e -w @wordle/web -- --project=${{ matrix.project }} --reporter=line
       - name: Clean up browser server
         if: always()
         run: docker rm -f wordle-e2e || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: failure()
-        with: {name: browser-failures, path: packages/web/test-results, retention-days: 3}
+        if: failure() || cancelled()
+        with: {name: "browser-failures-${{ matrix.project }}", path: packages/web/test-results, retention-days: 3}
   security:
     needs: [backend, frontend]
     runs-on: ubuntu-latest

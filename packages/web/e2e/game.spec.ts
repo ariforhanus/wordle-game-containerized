@@ -740,6 +740,17 @@ test("production Nginx serves security headers and a non-cacheable worker", asyn
   expect(response.headers()["content-security-policy"]).toContain(
     "object-src 'none'",
   );
+  // The /themes SPA route shares a name with the static theme-data directory.
+  // It must serve the app without a directory redirect to the container's port.
+  for (const route of ["/themes", "/themes/"]) {
+    const themes = await context.request.get(route, { maxRedirects: 0 });
+    expect(themes.status()).toBe(200);
+    expect(await themes.text()).toContain('<div id="root"');
+  }
+  const themeData = await context.request.get("/themes/marvel.json");
+  expect(themeData.status()).toBe(200);
+  expect(themeData.headers()["content-type"]).toContain("application/json");
+  expect(await themeData.json()).toBeTruthy();
   const script = await context.request.get("/sw.js");
   expect(script.status()).toBe(200);
   expect(script.headers()["cache-control"]).toContain("no-cache");

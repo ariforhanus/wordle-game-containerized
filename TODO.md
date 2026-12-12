@@ -4,6 +4,21 @@ Bu liste `develop` tabanı üzerindeki değişiklikler ve `VALIDATION.md` sonuç
 
 Önerilen geliştirme sırası: **süre adaleti → toplam puan sıralaması → dil bazlı streak → veri modeli/performans → günlük oyun UX/erişilebilirlik → mevcut dillerin kelime rotasyonu → hesap/operasyon politikaları**. Kullanıcının son kararıyla yeni dil ekleme ertelendi. CI ve yayın güvenliği engelleri bu sıraya paralel çözülür ve production çıkışını engeller. Yerel uygulama/test adımları ile dış ortamda gereken doğrulamaları ayrı izliyoruz.
 
+## PR #4 — Bağımlılık güvenliği ve uzak E2E engelleri
+
+Kapsam: `feat/en-tr-dictionary-refresh`; PR #4 **taslak**, hedef **develop**. Bu
+kontrol noktası önceki sözlük sonuçlarını değiştirmez; tam komutlar ve sınırlar
+`VALIDATION.md` içindedir. Yeni push sonrası uzak işlerin gerçek durumları mevcut
+[PR #4 açıklamasında](https://github.com/ariforhanus/wordle-game-containerized/pull/4)
+ayrı ayrı güncellenir; yerel başarı uzak CI başarısı sayılmaz.
+
+- [x] `i18next 24.2.3 → 26.3.4` ve geçişli `ws 8.22.2 → 8.23.0` için ilk düzeltilmiş uyumlu sürümleri seç; diğer paketleri/word pool'ları değiştirme. Temiz kurulum ve tam `npm audit`: **0 açık**; force/override/bastırma yok.
+- [x] Sözlük/casing/cevap-tahmin ayrımını koru: **27 pipeline + 14 importer + 147 frontend + 24 production/cache** testi; TypeScript ve release build geçti. Bu tur backend testi yeniden çalıştırılmış sayılmıyor.
+- [x] Gerçek Nginx ve backend ile **24 desktop/mobile Chromium** testi geçti; KÖPEK/EKMEK offline seçimi/kazanması ve yönlendirme regresyonu dahil. Kelime dosyaları, raporlar ve orijinal yedekler byte düzeyinde aynı.
+- [x] Önceki hosted E2E iptalini incele: sağlayıcı annotation'ı **15 dakika job timeout**; 212 test/tek worker, test adımında hata/tekrarlar var. Yerelde `/themes` dizin yönlendirmesini yeniden üret ve tek satırlık Nginx fallback düzeltmesi/regresyon kontrolü ekle. Dört mevcut tarayıcı projesini ayrı job'lara böl; timeout/test/retry/güvenlik kontrollerini azaltma; line reporter ve iptalde artifact desteği ekle.
+- [ ] **PR #3 hâlâ OPEN** (`feat/dictionary-pipeline@2f0e7db`); bağımlılık kaldırılmadı, rebase/merge yapılmadı. Birleştirildikten sonra güncel develop üzerine dikkatli rebase ve insan incelemesi gerekir; bu görev PR #3'ü birleştirmez.
+- [ ] Editoryal sözlük incelemesini ve başarısız/doğrulanmamış hosted kapıları insan incelemesiyle kapatmadan PR #4'ü hazır/merge edilmiş kabul etme. Main/develop değişmedi, deploy yok.
+
 ## EN/TR kaynaklardan sözlük yenileme ve orijinal yedekler
 
 Kapsam: PR #3 henüz açık olduğundan `2f0e7db` üzerinden ayrı `feat/en-tr-dictionary-refresh`; önce PR #3 birleşmeli, sonra içerik commit'i güncel develop üzerine alınmalı. PR #3 dalı değiştirilmedi.

@@ -1,5 +1,104 @@
 # Validation of the readiness changes
 
+## Latest checkpoint — PR #4 dependency security and E2E merge blockers
+
+Scope: `feat/en-tr-dictionary-refresh` after `3fee988`, targeting `develop` and
+remaining draft. PR #3 is **OPEN**, not merged; its head is `2f0e7db` and develop
+is `048c2e6`. The dependency is retained. No rebase or modification of either
+protected base branch is appropriate while #3 remains open.
+
+### Minimal dependency changes
+
+- Direct `i18next` **24.2.3 → 26.3.4**, pinned to the first patched release for
+  [GHSA-6jcc-5g8w-32mx](https://github.com/advisories/GHSA-6jcc-5g8w-32mx).
+  The advisory affects all versions below 26.3.4; no patched 24.x release exists.
+  `react-i18next@15.7.4` already accepts `i18next >=23.4.0`, and 26.3.4 supports
+  the existing TypeScript 5.7. No React binding or other package upgrade is needed.
+- Transitive `jsdom@26.1.0 → ws` **8.22.2 → 8.23.0**, the first patched release
+  for [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr),
+  already within jsdom's `^8.18.0` range. Only its resolved lockfile entry changes;
+  no new direct dependency, override or advisory suppression is introduced.
+- Clean `npm ci` and a full `npm audit` include development dependencies and report
+  **0 vulnerabilities**. No `npm audit fix --force` was used.
+
+### Hosted E2E cancellation: observed evidence and narrow correction
+
+[Previous PR run 48884050412](https://github.com/ariforhanus/wordle-game-containerized/actions/runs/48884050412)
+completed backend/preview successfully, failed frontend at the audit, skipped
+security because frontend failed, and **cancelled** E2E. The E2E check annotation
+explicitly says **The job has exceeded the maximum execution time of 15m0s**.
+The test step ran 21:58:00–22:11:37 UTC after setup, with **212 tests using one
+worker** across all four browsers. Buffered dot output contains failures/retries;
+this was not a passing suite or merely a superseded concurrency run. Its
+`failure()`-only artifact step was skipped on cancellation, so there is no final
+failure report from that run. Provider job-log retrieval was used after direct
+CLI log redirects were forbidden; the real logs and check annotations were read.
+
+A local Chromium investigation reproduced the first failure: `/themes` collides
+with the static `themes/` directory. `try_files $uri $uri/ /index.html` returned
+301 with `Location: http://localhost:8080/themes/` behind published port 18080;
+following that URL failed, and `/themes/` itself returned 403. Removing only the
+`$uri/` directory candidate in production and preview Nginx keeps file serving
+and SPA fallback, with no directory redirect. The existing Nginx browser test
+now asserts 200/no redirects for `/themes` and `/themes/`, and valid JSON for
+`/themes/marvel.json`. All existing security headers and rate limits remain.
+The four account/profile/theme accessibility cases passed in the follow-up
+investigation; that broad investigative run was deliberately interrupted before
+completion and is **not** recorded as a full-suite pass.
+
+CI now runs each existing browser project in its own isolated job (53 tests per
+project, **212 total**, no removed tests). All four projects, existing one-worker
+semantics/retry policy and per-job 15-minute timeout remain. `fail-fast: false`
+keeps one browser failure from cancelling another; line reporting identifies
+failures as they happen. Failure/cancellation artifacts have distinct browser
+names and are eligible for upload on either outcome. This addresses workload
+and missing diagnostics without increasing timeouts or bypassing security checks.
+
+### Actual local results for the dependency/route changes
+
+| Command/check | Result |
+| --- | --- |
+| `npm ci` followed by full `npm audit` / `npm audit --json` | **Passed; 0 vulnerabilities**, all severities including dev dependencies |
+| `npm ls ws i18next --all` | One `ws@8.23.0` via jsdom; one deduplicated `i18next@26.3.4` shared with react-i18next |
+| `npm run dictionaries:check` | Passed, all generated outputs match canonical files |
+| `npm run dictionaries:test` | **27 passed**, 0 skipped/failed |
+| `python3 -m unittest discover -s tests/dictionaries -p 'test_*.py' -v` | **14 passed** |
+| `npm run test:coverage -w @wordle/web` | **147 passed**, lines 76.70%, branches 72.24% |
+| `node_modules/.bin/tsc -b packages/web/tsconfig.json --pretty false` | Passed |
+| Strict no-emit TypeScript check of game/practice E2E files | Passed using a temporary config under `work/` |
+| `npm run test:production -w @wordle/web` | Release TypeScript/Vite build and **24 production/cache tests passed** |
+| Selected desktop/mobile Chromium command below | **24 passed**, 0 skipped/failed, including **4 KÖPEK/EKMEK cases** and the new Nginx assertions |
+| Git comparison with `3fee988` | All dictionary/canonical/public/source/report/backup bytes and gameplay code unchanged |
+| Workflow YAML / four-project matrix / `git diff --check` | Passed |
+
+```sh
+E2E_BASE_URL=http://localhost:18080 E2E_PRODUCTION=true \
+CHROMIUM_PATH=/usr/bin/chromium \
+E2E_ADMIN_USERNAME=e2e_fixture_admin \
+E2E_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD" \
+npm run e2e -w @wordle/web -- game.spec.ts practice-review.spec.ts \
+  --grep 'production offline practice|production Nginx|unavailable API uses only curated|late English practice|same-answer Play Again|hard mode rejects|daily visits, reloads' \
+  --project=chromium --project=mobile-chromium --reporter=line \
+  --trace off --max-failures=1
+```
+
+The selected tests use newly built release assets, actual Nginx with the corrected
+configuration, fresh isolated PostgreSQL 17.4 and the existing Java 21 backend
+artifact from successful CI on **3fee988** (artifact 16573574069). Backend code is
+unchanged; all four packaged dictionaries were compared byte-for-byte with this
+checkout. This is not a new local Maven/backend-suite or full Docker-build pass.
+The local fixture disables mail delivery; no SMTP, Firefox/WebKit, physical-device,
+manual accessibility or production acceptance is claimed by this selection.
+
+This committed checkpoint records local results before the new hosted runs finish.
+**Fresh hosted pass/fail/cancelled/skipped/in-progress results are checked after
+push and recorded in the existing [PR #4 description](https://github.com/ariforhanus/wordle-game-containerized/pull/4).**
+Historical CI results above are not assigned to the new commit. Remaining merge
+conditions include the still-open PR #3 dependency, subsequent rebase onto latest
+develop after it merges, editorial review, and any failing/unverified hosted gate.
+No merge or deployment was performed; main/develop and word pools are untouched.
+
+
 ## Latest checkpoint — ordinary primary senses survive restricted secondary senses
 
 Scope: the existing draft PR #4, after `fd314af`; PR #3 is still an open
