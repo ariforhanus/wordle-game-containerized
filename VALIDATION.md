@@ -2,6 +2,44 @@
 
 ## Latest checkpoint — PR #4 dependency security and E2E merge blockers
 
+### Verified application revision: 1b23ac2
+
+Both final application runs **completed successfully**:
+[push 49002635591](https://github.com/ariforhanus/wordle-game-containerized/actions/runs/49002635591)
+and [PR merge-ref 49002641264](https://github.com/ariforhanus/wordle-game-containerized/actions/runs/49002641264).
+Each has **8 passed / 0 failed / 0 cancelled / 0 skipped jobs**: backend, frontend,
+preview, security, Chromium, mobile Chromium, Firefox and WebKit. Log summaries
+were read, not inferred from local results or an older revision.
+
+| Verified hosted result on 1b23ac2 | Actual outcome |
+| --- | --- |
+| Backend Maven verify | **267 passed**, zero failures/errors/skips |
+| Frontend | Dictionary checks, **27 Node dictionary tests**, **14 Python importer tests**, **147 unit tests**, **24 production/cache tests**, release TypeScript/build and **0 npm advisories** passed |
+| Browser projects | **50 passed / 3 skipped each**, **200 passed / 12 skipped total**, zero failures/flaky cases, in both push and PR runs |
+| Nginx quota gates | Enforced: **11 upstream 401 / 13 throttled 429**; functional dry-run: **24 upstream 401 / 0 throttled**, confirmed against the real backend in every project |
+| Preview | Fresh Compose startup/full application smoke and repeated startup/restart with data/secrets preserved passed |
+| Backend/JAR image scan | **0 HIGH/CRITICAL findings** |
+| Frontend image scan | **0 HIGH/CRITICAL findings** after targeted vendor package updates |
+
+The 12 browser skips are unchanged, explicit harness requirements: two refused-
+SMTP cases and one durable-outbox restart case per browser. Those special modes
+remain **unverified by these hosted runs**; normal SMTP account flows ran. No
+skipped test or historical failed/cancelled run is presented as a pass.
+Physical-device/manual editorial acceptance is not implied by automated tests.
+
+Fix commits: `95e9763` (npm advisories), `6066142` (SPA route and browser job
+isolation), `22ca9af` (glibc image fixes), `968ec13` (guarded functional quota
+fixture), `1b23ac2` (Alpine image fixes). This final record changes documentation
+only; subsequent documentation-head CI states are tracked in the existing PR
+rather than retroactively assigned to 1b23ac2.
+
+PR #3 was rechecked and is still **OPEN** at `2f0e7db`. PR #4 stays **draft**, base
+**develop**, with no merge/deployment or main/develop modification. Its remaining
+merge conditions are PR #3, careful rebase onto latest develop **after #3 merges**,
+and human/editorial content review. No failing hosted code gate remains on the
+verified application revision. Dictionary bytes and game behavior were preserved.
+
+
 Scope: `feat/en-tr-dictionary-refresh` after `3fee988`, targeting `develop` and
 remaining draft. PR #3 is **OPEN**, not merged; its head is `2f0e7db` and develop
 is `048c2e6`. The dependency is retained. No rebase or modification of either
